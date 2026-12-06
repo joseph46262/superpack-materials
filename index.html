@@ -14,16 +14,41 @@
     <title>سوبرباك - تسجيل خامات لتصنيع ماكينات التعبئة والتغليف</title>
     <style>
         :root {
-            --primary: #1e3a8a;
-            --secondary: #2563eb;
-            --success: #16a34a;
-            --danger: #dc2626;
-            --warning: #d97706;
-            --bg: #f1f5f9;
+            --ink: #141e29;
+            --side: #1b2735;
+            --steel-700: #3b4a5a;
+            --steel-500: #6b7a8a;
+            --steel-300: #b8c2cc;
+            --steel-200: #d5dbe1;
+            --steel-100: #e8ecef;
+            --paper: #f2f4f6;
+            --red: #b3262d;
+            --action: #1c5391;
+            --action-dark: #164277;
+            --success: #17803d;
+            --danger: #b42318;
+            --warning: #b45309;
+            --primary: #1d3a5c;
+            --secondary: #1c5391;
+            --bg: #f2f4f6;
             --card: #ffffff;
         }
-        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-        body { margin: 0; background-color: var(--bg); color: #1e293b; padding-bottom: 70px; position: relative; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background-color: var(--paper);
+            color: var(--ink);
+            position: relative;
+            line-height: 1.5;
+            font-family: "Segoe UI", "Noto Sans Arabic", "Noto Kufi Arabic", Tahoma, system-ui, -apple-system, sans-serif;
+        }
+        button, input, select, textarea { font-family: inherit; }
+        .num, .spec-v, .rec-qty, .summary b, .chip .cnt, .dim-row input {
+            font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
         .logo-bg-layer {
             position: fixed;
@@ -31,28 +56,30 @@
             background-repeat: no-repeat;
             background-position: center;
             background-size: min(320px, 65vw);
-            opacity: 0.12;
+            opacity: 0.06;
             pointer-events: none;
             z-index: 0;
         }
 
+        /* ---------- شاشة الدخول ---------- */
         #login-screen {
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 20px;
-            background: linear-gradient(180deg, rgba(30, 58, 138, 0.92) 0%, rgba(239, 246, 255, 0.95) 100%);
+            background: linear-gradient(160deg, #141e29 0%, #26384b 100%);
             position: relative;
             z-index: 2;
         }
         .login-card {
             width: 100%;
             max-width: 400px;
-            background: rgba(255, 255, 255, 0.96);
-            padding: 24px 20px;
-            border-radius: 14px;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+            background: #fff;
+            padding: 26px 22px 24px;
+            border-radius: 8px;
+            border-top: 4px solid var(--red);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
             text-align: center;
             position: relative;
             z-index: 3;
@@ -63,210 +90,160 @@
             object-fit: contain;
             margin: 0 auto 12px;
             display: none;
-            border-radius: 10px;
         }
         .login-fallback-badge {
             display: inline-block;
             margin: 0 auto 12px;
             padding: 8px 16px;
-            border-radius: 10px;
-            background: #eff6ff;
-            border: 1px dashed #2563eb;
-            color: var(--primary);
+            border-radius: 6px;
+            background: var(--steel-100);
+            color: var(--ink);
             font-weight: 800;
             font-size: 1rem;
         }
-        .login-title {
-            margin: 0 0 6px;
-            color: var(--primary);
-            font-size: 1.2rem;
-            font-weight: bold;
-        }
-        .login-subtitle {
-            margin: 0 0 18px;
-            color: #64748b;
-            font-size: 0.88rem;
-        }
+        .login-title { margin: 0 0 6px; color: var(--ink); font-size: 1.2rem; font-weight: 800; }
+        .login-subtitle { margin: 0 0 18px; color: var(--steel-500); font-size: 0.88rem; }
         .login-error {
             display: none;
-            background: #fef2f2;
-            border: 1px solid var(--danger);
-            color: #991b1b;
+            background: #fdf0ef;
+            border: 1px solid #e7b4af;
+            color: var(--danger);
             padding: 8px 10px;
-            border-radius: 6px;
+            border-radius: 5px;
             font-size: 0.85rem;
             font-weight: 600;
             margin-bottom: 12px;
             text-align: right;
         }
 
-        #app-wrapper {
-            display: none;
-            position: relative;
-            z-index: 2;
-        }
+        #app-wrapper { display: none; position: relative; z-index: 2; }
 
+        /* ---------- الشريط العلوي ---------- */
         header {
-            background-color: var(--primary);
-            color: white;
-            padding: 12px 15px;
-            text-align: center;
-            font-size: 1.1rem;
-            font-weight: bold;
-            line-height: 1.4;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            background-color: var(--ink);
+            color: #fff;
+            padding: 10px 16px;
             display: flex;
-            flex-direction: column;
             align-items: center;
-            justify-content: center;
-            gap: 8px;
+            gap: 12px;
+            border-bottom: 3px solid var(--red);
         }
+        header span { flex: 1; font-size: 0.98rem; font-weight: 700; line-height: 1.35; }
         .header-logo {
-            max-height: 56px;
-            max-width: 110px;
-            object-fit: contain;
-            background: #ffffff;
-            padding: 4px;
-            border-radius: 8px;
             display: none;
+            height: 44px;
+            max-width: 90px;
+            object-fit: contain;
+            background: #fff;
+            padding: 3px;
+            border-radius: 5px;
         }
         .header-fallback-badge {
-            display: inline-block;
-            background: #ffffff;
-            color: var(--primary);
-            padding: 4px 12px;
-            border-radius: 8px;
-            font-size: 0.9rem;
+            background: #fff;
+            color: var(--ink);
             font-weight: 800;
+            font-size: 0.78rem;
+            padding: 5px 10px;
+            border-radius: 5px;
+            white-space: nowrap;
+        }
+        .menu-toggle {
+            display: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 5px;
+            padding: 7px 12px;
+            font-size: 1.15rem;
+            line-height: 1;
+            cursor: pointer;
         }
 
         .sync-bar {
-            background: #e2e8f0;
-            color: #1e293b;
+            background: #fff;
+            border-bottom: 1px solid var(--steel-200);
+            padding: 7px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 12px;
             font-size: 0.8rem;
+            color: var(--steel-700);
+        }
+        #sync-status { flex: 1; min-width: 190px; }
+        .sync-user { font-weight: 700; color: var(--ink); }
+        .sync-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .save-server-btn, .sync-btn, .logout-btn {
+            border-radius: 4px;
             padding: 6px 12px;
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            border-bottom: 1px solid #cbd5e1;
-        }
-        .sync-actions {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-wrap: wrap;
-        }
-        .save-server-btn {
-            background: var(--success);
-            color: #fff;
-            border: none;
-            border-radius: 4px;
-            padding: 4px 10px;
             font-size: 0.78rem;
-            font-weight: bold;
+            font-weight: 700;
             cursor: pointer;
             white-space: nowrap;
         }
-        .sync-btn {
-            background: var(--primary);
-            color: #fff;
-            border: none;
-            border-radius: 4px;
-            padding: 4px 10px;
-            font-size: 0.78rem;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-        .logout-btn {
-            background: #475569;
-            color: #fff;
-            border: none;
-            border-radius: 4px;
-            padding: 4px 8px;
-            font-size: 0.75rem;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-        }
+        .save-server-btn { background: var(--action); color: #fff; border: 1px solid var(--action); }
+        .sync-btn, .logout-btn { background: #fff; color: var(--steel-700); border: 1px solid var(--steel-300); }
+        .save-server-btn:hover { background: var(--action-dark); }
+        .sync-btn:hover, .logout-btn:hover { background: var(--steel-100); }
 
-        .sync-user { font-weight: bold; color: var(--primary); }
         .sync-alert {
             display: none;
             position: fixed;
             bottom: 0; left: 0; right: 0;
             z-index: 1000;
-            background: #fee2e2;
-            color: #991b1b;
-            border-top: 3px solid #dc2626;
-            padding: 10px 12px;
+            background: #fdf0ef;
+            color: #8a1c13;
+            border-top: 3px solid var(--danger);
+            padding: 10px 14px;
             font-size: 0.85rem;
-            font-weight: bold;
+            font-weight: 700;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
         }
         .sync-alert button {
-            background: #dc2626; color: #fff; border: none; border-radius: 4px;
-            padding: 6px 12px; font-weight: bold; cursor: pointer; white-space: nowrap;
+            background: var(--danger); color: #fff; border: none; border-radius: 4px;
+            padding: 7px 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
         }
 
-        .app-body { display: flex; align-items: stretch; min-height: calc(100vh - 90px); }
+        /* ---------- القائمة الجانبية (شجرة) ---------- */
+        .app-body { display: flex; align-items: stretch; min-height: calc(100vh - 110px); }
         .app-main { flex: 1; min-width: 0; }
-        .sidebar {
-            width: 250px;
-            flex-shrink: 0;
-            background: var(--card);
-            border-inline-end: 1px solid #cbd5e1;
-            z-index: 60;
-        }
-        .sidebar-inner { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 10px 8px 20px; }
-        .tree-title { font-size: 0.78rem; font-weight: bold; color: #94a3b8; padding: 6px 10px 8px; letter-spacing: 0.5px; }
+        .sidebar { width: 252px; flex-shrink: 0; background: var(--side); z-index: 60; }
+        .sidebar-inner { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 14px 10px 24px; }
+        .tree-title { font-size: 0.78rem; font-weight: 700; color: #7d8b99; padding: 4px 12px 10px; }
         .tree, .tree-children { list-style: none; margin: 0; padding: 0; }
         .tree-item {
             display: flex;
             align-items: center;
-            gap: 9px;
+            gap: 10px;
             width: 100%;
             padding: 11px 12px;
             margin-bottom: 2px;
             border: none;
-            border-radius: 8px;
+            border-radius: 6px;
             background: none;
-            color: #475569;
+            color: #c3cdd8;
             font-size: 0.95rem;
             font-weight: 600;
             text-align: right;
             cursor: pointer;
         }
-        .tree-item:hover { background: #f1f5f9; }
-        .tree-item.active { background: #dbeafe; color: var(--primary); }
+        .tree-item:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+        .tree-item.active { background: rgba(255, 255, 255, 0.12); color: #fff; box-shadow: inset -3px 0 0 var(--red); }
         .tree-item .ti-ico { width: 22px; text-align: center; flex-shrink: 0; }
         .tree-item .ti-text { flex: 1; }
-        .tree-parent.active-parent { color: var(--primary); }
-        .tree-arrow { font-size: 0.8rem; transition: transform 0.15s; transform: rotate(90deg); color: #94a3b8; }
+        .tree-parent.active-parent { color: #fff; }
+        .tree-arrow { font-size: 0.8rem; transition: transform 0.15s; transform: rotate(90deg); color: #7d8b99; }
         .tree-group.open > .tree-parent .tree-arrow { transform: rotate(0deg); }
         .tree-children {
             display: none;
             margin-inline-start: 22px;
             padding-inline-start: 6px;
-            border-inline-start: 2px solid #cbd5e1;
+            border-inline-start: 2px solid rgba(255, 255, 255, 0.16);
         }
         .tree-group.open > .tree-children { display: block; }
         .tree-item.sub { font-size: 0.9rem; padding: 9px 10px; font-weight: 500; }
-        .menu-toggle {
-            display: none;
-            background: var(--primary);
-            color: #fff;
-            border: none;
-            border-radius: 4px;
-            padding: 5px 12px;
-            font-size: 0.85rem;
-            font-weight: bold;
-            cursor: pointer;
-        }
         .sidebar-overlay { display: none; }
 
         @media (max-width: 820px) {
@@ -274,167 +251,195 @@
             .sidebar {
                 position: fixed;
                 top: 0; bottom: 0; right: 0;
-                width: 270px;
-                max-width: 82vw;
+                width: 272px;
+                max-width: 84vw;
                 transform: translateX(100%);
                 transition: transform 0.2s ease;
-                box-shadow: none;
             }
-            .sidebar.open { transform: translateX(0); box-shadow: -6px 0 24px rgba(15, 23, 42, 0.25); }
-            .sidebar-inner { max-height: 100vh; padding-top: 16px; }
-            .sidebar-overlay.show {
-                display: block;
-                position: fixed;
-                inset: 0;
-                background: rgba(15, 23, 42, 0.45);
-                z-index: 55;
-            }
+            .sidebar.open { transform: translateX(0); box-shadow: -8px 0 28px rgba(0, 0, 0, 0.4); }
+            .sidebar-inner { padding-top: 18px; }
+            .sidebar-overlay.show { display: block; position: fixed; inset: 0; background: rgba(10, 16, 24, 0.55); z-index: 55; }
+            header span { font-size: 0.9rem; }
         }
 
-        .container { padding: 15px; max-width: 760px; margin: auto; position: relative; z-index: 2; }
+        .container { padding: 18px 16px 90px; max-width: 820px; margin: auto; position: relative; z-index: 2; }
         .tab-content { display: none; }
 
+        /* ---------- اللوحات والنماذج ---------- */
         .card {
-            background: rgba(255, 255, 255, 0.95);
-            padding: 15px;
-            border-radius: 10px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-            margin-bottom: 15px;
+            background: #fff;
+            border: 1px solid var(--steel-200);
+            padding: 16px;
+            border-radius: 6px;
+            margin-bottom: 16px;
         }
+        .card h3 { font-size: 1.05rem; color: var(--ink); }
         .form-group { margin-bottom: 12px; text-align: right; }
-        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.9rem; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.85rem; color: var(--steel-700); }
         input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"], select {
             width: 100%;
-            padding: 10px;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
+            padding: 10px 11px;
+            border: 1px solid var(--steel-300);
+            border-radius: 5px;
+            background: #fff;
+            color: var(--ink);
             font-size: 1rem;
         }
+        input:focus, select:focus { border-color: var(--action); }
         #login-screen input { padding: 14px 12px; font-size: 1.1rem; }
-        .input-error {
-            border-color: var(--danger) !important;
-            background-color: #fef2f2 !important;
-        }
+        .input-error { border-color: var(--danger) !important; background-color: #fdf0ef !important; }
 
-        .dim-row { display: flex; gap: 8px; margin-bottom: 8px; }
-        .dim-row input { flex: 2; }
-        .dim-row select { flex: 1; background-color: #f8fafc; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+        @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+        .dim-title {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--steel-700);
+            margin: 4px 0 10px;
+            padding-top: 12px;
+            border-top: 1px dashed var(--steel-300);
+        }
+        .dim-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 12px; margin-bottom: 12px; }
+        .dim-cell label { margin-bottom: 4px; }
+        .dim-row { display: flex; gap: 6px; }
+        .dim-row input { flex: 2; min-width: 0; direction: ltr; text-align: left; font-weight: 600; }
+        .dim-row select { flex: 1; min-width: 66px; background-color: var(--steel-100); }
 
         .error-box {
             display: none;
-            background-color: #fef2f2;
-            border: 1px solid var(--danger);
-            color: #991b1b;
+            background-color: #fdf0ef;
+            border: 1px solid #e7b4af;
+            color: #8a1c13;
             padding: 10px 12px;
-            border-radius: 6px;
+            border-radius: 5px;
             margin-bottom: 12px;
             font-size: 0.9rem;
             font-weight: 600;
             line-height: 1.5;
         }
-
         .weight-preview {
-            background-color: #fef3c7;
-            border: 1px solid #f59e0b;
-            color: #92400e;
-            padding: 10px;
-            border-radius: 6px;
+            background-color: var(--steel-100);
+            border: 1px solid var(--steel-200);
+            border-inline-start: 4px solid var(--ink);
+            color: var(--ink);
+            padding: 10px 12px;
+            border-radius: 5px;
             margin-bottom: 12px;
-            font-weight: bold;
-            text-align: center;
+            font-weight: 700;
             font-size: 0.95rem;
         }
 
         .btn {
+            display: inline-block;
             width: 100%;
-            padding: 12px;
-            border: none;
-            border-radius: 6px;
-            font-size: 1rem;
-            font-weight: bold;
-            color: white;
+            padding: 11px 14px;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #fff;
             cursor: pointer;
             margin-top: 5px;
         }
-        .btn-primary { background-color: var(--secondary); }
+        .btn-primary { background-color: var(--action); }
+        .btn-primary:hover { background-color: var(--action-dark); }
         .btn-success { background-color: var(--success); }
         .btn-warning { background-color: var(--warning); }
-        .btn-secondary { background-color: #64748b; }
-        .btn-danger { background-color: var(--danger); padding: 6px 10px; width: auto; font-size: 0.8rem; }
-        .btn-edit { background-color: var(--warning); padding: 6px 10px; width: auto; font-size: 0.8rem; margin-top: 0; }
+        .btn-secondary { background-color: var(--steel-500); }
+        .btn-ghost {
+            background: #fff; color: var(--steel-700); border-color: var(--steel-300);
+            width: auto; margin-top: 0; padding: 7px 12px; font-size: 0.82rem;
+        }
+        .btn-ghost:hover { background: var(--steel-100); }
+        .btn-danger {
+            background: #fff; color: var(--danger); border-color: #e7b4af;
+            width: auto; padding: 7px 12px; font-size: 0.82rem; margin-top: 0;
+        }
+        .btn-danger:hover { background: #fdf0ef; }
+        .btn-edit {
+            background: #fff; color: var(--warning); border-color: #e3c08f;
+            width: auto; padding: 7px 12px; font-size: 0.82rem; margin-top: 0;
+        }
+        .btn-edit:hover { background: #fdf6ec; }
+        .btn-row { display: flex; gap: 8px; }
+        .btn-row .btn { margin-top: 0; flex: 1; }
 
-        .item-card {
-            background: #f8fafc;
-            border-right: 4px solid var(--secondary);
-            padding: 12px;
+        /* ---------- البحث والقائمة ---------- */
+        .list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+        .list-head h3 { margin: 0; }
+        .search-row { position: relative; margin: 10px 0 8px; }
+        .search-row input { padding-inline-start: 40px; padding-inline-end: 40px; }
+        .search-ico { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); color: var(--steel-500); pointer-events: none; }
+        .search-clear {
+            position: absolute; inset-inline-end: 7px; top: 50%; transform: translateY(-50%);
+            width: 28px; height: 28px; border: 0; border-radius: 50%;
+            background: var(--steel-100); color: var(--steel-700); cursor: pointer; font-size: 0.8rem;
+        }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 5px 12px; border: 1px solid var(--steel-300); border-radius: 999px;
+            background: #fff; color: var(--steel-700); font-size: 0.8rem; font-weight: 600; cursor: pointer;
+        }
+        .chip:hover { background: var(--steel-100); }
+        .chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+        .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--steel-500)); }
+        .chip .cnt { opacity: 0.7; font-size: 0.75rem; }
+        .summary {
+            display: flex; flex-wrap: wrap; gap: 4px 20px;
+            font-size: 0.85rem; color: var(--steel-700);
+            padding: 8px 0; margin-bottom: 12px;
+            border-top: 1px solid var(--steel-100); border-bottom: 1px solid var(--steel-100);
+        }
+        .summary b { color: var(--ink); }
+
+        .rec {
+            background: #fff;
+            border: 1px solid var(--steel-200);
+            border-inline-start: 5px solid var(--fam, var(--steel-500));
+            border-radius: 6px;
+            padding: 12px 14px;
             margin-bottom: 10px;
-            border-radius: 6px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
         }
-        .item-card.purchased { border-right-color: var(--success); }
-        
-        .transfer-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            font-size: 0.75rem;
-            color: var(--success);
-            font-weight: bold;
+        .rec-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+        .rec-title { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+        .rec-shape { font-weight: 800; font-size: 1.02rem; }
+        .rec-mat { color: var(--steel-700); font-weight: 600; font-size: 0.92rem; }
+        .rec-qty { background: var(--ink); color: #fff; border-radius: 4px; padding: 2px 9px; font-weight: 700; font-size: 0.9rem; white-space: nowrap; direction: ltr; }
+        .spec {
+            display: flex; flex-wrap: wrap; gap: 1px;
+            background: var(--steel-200); border: 1px solid var(--steel-200);
+            border-radius: 4px; overflow: hidden;
         }
-        .transfer-box input[type="checkbox"] {
-            width: 22px;
-            height: 22px;
-            cursor: pointer;
-            accent-color: var(--success);
+        .spec-cell { flex: 1 1 88px; background: #fafbfc; padding: 6px 10px; }
+        .spec-cell.spec-w { background: var(--steel-100); }
+        .spec-k { display: block; font-size: 0.72rem; color: var(--steel-500); font-weight: 600; }
+        .spec-v { display: block; font-weight: 700; font-size: 0.98rem; direction: ltr; text-align: right; unicode-bidi: isolate; }
+        .spec-v i { font-style: normal; font-weight: 500; color: var(--steel-500); font-size: 0.8rem; margin-inline-start: 3px; }
+        .rec-meta { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 9px; font-size: 0.78rem; color: var(--steel-500); }
+        .rec-meta b { color: var(--steel-700); font-weight: 600; }
+        .rec-actions { display: flex; gap: 8px; margin-top: 10px; }
+        .btn-buy {
+            background: var(--success); color: #fff; border: 0; border-radius: 5px;
+            padding: 8px 16px; font-weight: 700; font-size: 0.85rem; cursor: pointer;
         }
+        .btn-buy:hover { filter: brightness(0.92); }
+        .rec-actions .btn-danger { padding: 8px 14px; }
+        .empty { text-align: center; color: var(--steel-500); padding: 26px 8px; font-size: 0.92rem; }
+        .empty .btn { width: auto; margin-top: 10px; }
 
-        .item-details { flex: 1; font-size: 0.9rem; line-height: 1.5; }
-        .badge-weight {
-            display: inline-block;
-            background: #e0e7ff;
-            color: #1e3a8a;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 0.8rem;
-            font-weight: bold;
-            margin-top: 4px;
-        }
-        .item-date { font-size: 0.8rem; color: #64748b; display: block; margin-top: 3px; }
-        .helper-note { font-size: 0.82rem; color: #64748b; margin-top: 6px; line-height: 1.4; }
+        .helper-note { font-size: 0.82rem; color: var(--steel-500); margin-top: 6px; line-height: 1.5; }
 
-        .admin-list {
-            max-height: 260px;
-            overflow-y: auto;
-            margin-top: 12px;
-            border-top: 1px solid #e2e8f0;
-            padding-top: 10px;
-        }
+        /* ---------- الإعدادات ---------- */
+        .admin-list { max-height: 300px; overflow-y: auto; margin-top: 12px; border-top: 1px solid var(--steel-200); padding-top: 10px; }
         .admin-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 10px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            font-size: 0.88rem;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            padding: 8px 10px; background: #fafbfc; border: 1px solid var(--steel-200);
+            border-radius: 5px; margin-bottom: 6px; font-size: 0.88rem;
         }
         .admin-row-info { flex: 1; line-height: 1.4; }
         .admin-row-actions { display: flex; gap: 6px; }
-        .edit-panel {
-            background: #eff6ff;
-            border: 1px solid #93c5fd;
-            padding: 12px;
-            border-radius: 8px;
-            margin-top: 12px;
-        }
-        .btn-row { display: flex; gap: 8px; }
-        .btn-row .btn { margin-top: 0; }
+        .edit-panel { background: var(--steel-100); border: 1px solid var(--steel-300); padding: 12px; border-radius: 6px; margin-top: 12px; }
     </style>
 </head>
 <body>
@@ -466,12 +471,12 @@
 
 <div id="app-wrapper">
     <header>
+        <button type="button" class="menu-toggle" onclick="toggleSidebar()" aria-label="القائمة">☰</button>
         <img id="header-logo-img" alt="شعار سوبرباك" class="header-logo">
         <div id="header-logo-fallback" class="header-fallback-badge">SUPERPACK — سوبرباك</div>
         <span>تسجيل خامات سوبرباك لتصنيع ماكينات التعبئة والتغليف</span>
     </header>
     <div class="sync-bar">
-        <button type="button" class="menu-toggle" onclick="toggleSidebar()">☰ القائمة</button>
         <span id="sync-status">v14 — جاهز للعمل</span>
         <span id="sync-user" class="sync-user"></span>
         <div class="sync-actions">
@@ -510,28 +515,28 @@
             <h3 id="form-title" style="margin-top:0; color:var(--primary);">إضافة إلى قائمة النواقص</h3>
 
             <div id="validation-error-box" class="error-box"></div>
-            
-            <div class="form-group">
-                <label id="date-label">تاريخ تسجيل النقص:</label>
-                <input type="date" id="item-date" onchange="clearFieldError(this)">
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label id="date-label">تاريخ تسجيل النقص:</label>
+                    <input type="date" id="item-date" onchange="clearFieldError(this)">
+                </div>
+                <div class="form-group">
+                    <label>الكمية / العدد:</label>
+                    <input type="number" id="item-qty" value="1" min="1" inputmode="decimal" oninput="updateLiveWeight(); clearFieldError(this);">
+                </div>
+                <div class="form-group">
+                    <label>الشكل الهندسي:</label>
+                    <select id="shape-select" onchange="renderDimensionInputs(); updateLiveWeight(); clearFieldError(this);"></select>
+                </div>
+                <div class="form-group">
+                    <label>نوع الخامة:</label>
+                    <select id="material-select" onchange="updateLiveWeight(); clearFieldError(this);"></select>
+                </div>
             </div>
 
-            <div class="form-group">
-                <label>الشكل الهندسي:</label>
-                <select id="shape-select" onchange="renderDimensionInputs(); updateLiveWeight(); clearFieldError(this);"></select>
-            </div>
-
-            <div id="dimensions-container"></div>
-
-            <div class="form-group">
-                <label>نوع الخامة:</label>
-                <select id="material-select" onchange="updateLiveWeight(); clearFieldError(this);"></select>
-            </div>
-
-            <div class="form-group">
-                <label>الكمية / العدد:</label>
-                <input type="number" id="item-qty" value="1" min="1" oninput="updateLiveWeight(); clearFieldError(this);">
-            </div>
+            <div class="dim-title">الأبعاد</div>
+            <div id="dimensions-container" class="dim-grid"></div>
 
             <div class="weight-preview" id="live-weight-box">
                 الوزن التقريبي: 0.00 كجم
@@ -541,10 +546,19 @@
         </div>
 
         <div id="records-section" class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 id="list-title" style="margin:0;">سجل النواقص</h3>
-                <button class="btn btn-success" style="width:auto; padding:8px 12px; font-size:0.9rem;" onclick="exportToExcel()">تصدير Excel</button>
+            <div class="list-head">
+                <h3 id="list-title">سجل النواقص</h3>
+                <button class="btn btn-ghost" onclick="exportToExcel()">تصدير Excel</button>
             </div>
+            <p id="list-hint" class="helper-note" style="margin:0;"></p>
+
+            <div class="search-row">
+                <svg class="search-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                <input type="text" id="records-search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث بالخامة أو الشكل أو المقاس أو اسم المسجّل..." oninput="onSearchInput()" aria-label="بحث في القائمة">
+                <button type="button" id="search-clear" class="search-clear" onclick="clearSearch()" style="display:none;" aria-label="مسح البحث">✕</button>
+            </div>
+            <div id="family-chips" class="chips"></div>
+            <div id="records-summary" class="summary"></div>
             <div id="records-list"></div>
         </div>
 
@@ -567,7 +581,10 @@
             <div id="admin-controls" style="display:none;">
                 <div class="card" id="panel-log">
                     <h3 style="margin-top:0;">سجل العمليات (من فعل ماذا ومتى)</h3>
-                    <button class="btn btn-primary" onclick="loadActivityLog()">عرض آخر 50 عملية</button>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="loadActivityLog()">عرض آخر 50 عملية</button>
+                        <button class="btn btn-danger" onclick="clearActivityLog()">مسح سجل العمليات</button>
+                    </div>
                     <div id="activity-log-list" style="margin-top:10px;"></div>
                 </div>
 
@@ -1572,6 +1589,29 @@
     // ============================================================
     //  سجل العمليات (من فعل ماذا ومتى)
     // ============================================================
+    async function clearActivityLog() {
+        if (!isAdminUser()) {
+            alert('مسح سجل العمليات متاح لحسابات الأدمن فقط.');
+            return;
+        }
+        if (!confirm('سيتم مسح سجل العمليات بالكامل من السيرفر ولا يمكن التراجع عن ذلك.\n\nهل تريد المتابعة؟')) {
+            return;
+        }
+        const box = document.getElementById('activity-log-list');
+        if (box) box.innerText = 'جاري المسح...';
+        try {
+            await flushOutbox({});               // نرفع أي عمليات معلقة أولاً حتى لا تظهر بعد المسح
+            const res = await dbRequest('DELETE', 'log', undefined, { query: { print: 'silent' } });
+            if (!res.ok) throw new HttpError(res.status);
+            queueLog('log_cleared', 'مسح سجل العمليات');
+            await flushOutbox({});
+            await loadActivityLog();
+        } catch (e) {
+            if (box) box.innerText = '';
+            alert('تعذر مسح سجل العمليات. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
+        }
+    }
+
     async function loadActivityLog() {
         const box = document.getElementById('activity-log-list');
         if (!box) return;
@@ -1637,10 +1677,11 @@
     function populateDropdowns() {
         const shapeSelect = document.getElementById('shape-select');
         const prevShape = shapeSelect.value;
-        shapeSelect.innerHTML = '<option value="">-- اختر الشكل الهندسي --</option>';
+        let shapeHtml = '<option value="">-- اختر الشكل الهندسي --</option>';
         for (let shape in shapes) {
-            shapeSelect.innerHTML += `<option value="${shape}">${shape}</option>`;
+            shapeHtml += `<option value="${escapeHtml(shape)}">${escapeHtml(shape)}</option>`;
         }
+        shapeSelect.innerHTML = shapeHtml;
         if (prevShape && shapes[prevShape]) {
             shapeSelect.value = prevShape;
         } else {
@@ -1650,10 +1691,11 @@
 
         const matSelect = document.getElementById('material-select');
         const prevMat = matSelect.value;
-        matSelect.innerHTML = '<option value="">-- اختر نوع الخامة --</option>';
+        let matHtml = '<option value="">-- اختر نوع الخامة --</option>';
         for (let mat in materials) {
-            matSelect.innerHTML += `<option value="${mat}">${mat}</option>`;
+            matHtml += `<option value="${escapeHtml(mat)}">${escapeHtml(mat)}</option>`;
         }
+        matSelect.innerHTML = matHtml;
         if (prevMat && materials[prevMat] !== undefined) {
             matSelect.value = prevMat;
         } else {
@@ -1666,23 +1708,19 @@
         const selectedShape = document.getElementById('shape-select').value;
         const dims = shapes[selectedShape] || [];
         const container = document.getElementById('dimensions-container');
-        container.innerHTML = '';
-
-        dims.forEach(dimName => {
-            container.innerHTML += `
-                <div class="form-group">
-                    <label>${dimName} (مطلوب):</label>
-                    <div class="dim-row">
-                        <input type="number" step="any" min="0.001" class="dim-val" data-name="${dimName}" placeholder="أدخل مقاس ${dimName}" oninput="updateLiveWeight(); clearFieldError(this);">
-                        <select class="dim-unit" onchange="updateLiveWeight(); clearFieldError(this);">
-                            <option value="mm">mm</option>
-                            <option value="cm">cm</option>
-                            <option value="m">m</option>
-                        </select>
-                    </div>
+        container.innerHTML = dims.map(dimName => `
+            <div class="dim-cell">
+                <label>${escapeHtml(dimName)}</label>
+                <div class="dim-row">
+                    <input type="number" step="any" min="0.001" class="dim-val" data-name="${escapeHtml(dimName)}" placeholder="0" inputmode="decimal" oninput="updateLiveWeight(); clearFieldError(this);">
+                    <select class="dim-unit" onchange="updateLiveWeight(); clearFieldError(this);">
+                        <option value="mm">mm</option>
+                        <option value="cm">cm</option>
+                        <option value="m">m</option>
+                    </select>
                 </div>
-            `;
-        });
+            </div>
+        `).join('');
     }
 
     function toCm(val, unit) {
@@ -1975,7 +2013,8 @@
             mainForm.style.display = 'none';
             recordsSec.style.display = 'block';
             adminSec.style.display = 'none';
-            document.getElementById('list-title').innerText = 'سجل المشتريات (الواردة من النواقص)';
+            document.getElementById('list-title').innerText = 'سجل المشتريات';
+            const hintP = document.getElementById('list-hint'); if (hintP) hintP.innerText = 'الأصناف التي تم شراؤها، منقولة من قائمة النواقص.';
             renderRecords();
         } else {
             const b = document.getElementById('tab-shortages'); if (b) b.classList.add('active');
@@ -1984,7 +2023,8 @@
             adminSec.style.display = 'none';
             document.getElementById('form-title').innerText = 'إضافة إلى قائمة النواقص';
             document.getElementById('date-label').innerText = 'تاريخ تسجيل النقص:';
-            document.getElementById('list-title').innerText = 'سجل النواقص (علم "تم الشراء" للنقل للمشتريات)';
+            document.getElementById('list-title').innerText = 'سجل النواقص';
+            const hintS = document.getElementById('list-hint'); if (hintS) hintS.innerText = 'اضغط «تم الشراء» عند استلام الصنف لنقله إلى المشتريات.';
             renderRecords();
         }
         if (!keepSidebarOpen) closeSidebar();
@@ -2072,48 +2112,190 @@
         }
     }
 
-    function renderRecords() {
-        const listContainer = document.getElementById('records-list');
-        const currentList = records[currentTab] || [];
-        listContainer.innerHTML = '';
+    // ============================================================
+    //  البحث والتصفية
+    // ============================================================
+    const searchState = { shortages: { q: '', fam: 'all' }, purchases: { q: '', fam: 'all' } };
 
-        if (currentList.length === 0) {
-            const emptyMsg = currentTab === 'purchases'
-                ? 'لا توجد مشتريات بعد. سجّل الصنف في "النواقص" أولاً ثم علّم "تم الشراء" لنقله هنا.'
-                : 'لا توجد بيانات مسجلة في النواقص حتى الآن.';
-            listContainer.innerHTML = `<p style="text-align:center; color:#94a3b8;">${emptyMsg}</p>`;
+    const FAMILY_META = {
+        iron:      { label: 'حديد',     color: '#4b5663' },
+        stainless: { label: 'استانلس',  color: '#12899c' },
+        alu:       { label: 'ألومنيوم', color: '#5b8fd0' },
+        copper:    { label: 'نحاس',     color: '#b4682d' },
+        plastic:   { label: 'بلاستيك',  color: '#7c5cb3' },
+        other:     { label: 'أخرى',     color: '#8a95a1' }
+    };
+    const FAMILY_ORDER = ['iron', 'stainless', 'alu', 'copper', 'plastic', 'other'];
+
+    // توحيد النص العربي للبحث: تجاهل التشكيل والهمزات وأ/ا وة/ه وى/ي والأرقام العربية
+    function normalizeAr(str) {
+        return String(str === undefined || str === null ? '' : str)
+            .toLowerCase()
+            .replace(/[ً-ٰٟـ]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/ى/g, 'ي')
+            .replace(/ة/g, 'ه')
+            .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+            .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))
+            .replace(/[_\/\\\-]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function materialFamily(name) {
+        const n = normalizeAr(name);
+        if (/استالس|استانلس|ستانلس|stainless/.test(n)) return 'stainless';
+        if (/المنيوم|الومنيوم|الومينيوم|aluminium|aluminum/.test(n)) return 'alu';
+        if (/نحاس|برونز|براس|copper|bronze/.test(n)) return 'copper';
+        if (/بولي|تفلون|ارتيلون|فيبر|باكسولين|اكريليك|نايلون|بلاستيك|\bpvc\b|\bpe\b|teflon/.test(n)) return 'plastic';
+        if (/حديد|صلب|كروم|\b42cr\b|\bk1[01]0\b|steel/.test(n)) return 'iron';
+        return 'other';
+    }
+
+    function recordHaystack(it) {
+        const dl = Array.isArray(it.dimensionsList) ? it.dimensionsList.map(d => `${d.name} ${d.value} ${d.unit}`).join(' ') : '';
+        return normalizeAr([
+            it.shape, it.material, it.dimensions, dl, it.qty, it.weight, it.date, it.purchaseDate,
+            displayName(it.createdBy), displayName(it.purchasedBy),
+            FAMILY_META[materialFamily(it.material)].label
+        ].join(' '));
+    }
+
+    function searchTokens(tab) {
+        return normalizeAr(searchState[tab].q).split(' ').filter(Boolean);
+    }
+
+    function filterByText(list, tab) {
+        const tokens = searchTokens(tab);
+        if (tokens.length === 0) return list;
+        return list.filter(it => {
+            const hay = recordHaystack(it);
+            return tokens.every(t => hay.includes(t));
+        });
+    }
+
+    function getVisibleRecords(tab) {
+        const t = tab || currentTab;
+        const st = searchState[t];
+        if (!st) return [];
+        const base = filterByText(records[t] || [], t);
+        return st.fam === 'all' ? base : base.filter(it => materialFamily(it.material) === st.fam);
+    }
+
+    function onSearchInput() {
+        const el = document.getElementById('records-search');
+        if (searchState[currentTab]) searchState[currentTab].q = el ? el.value : '';
+        renderRecords();
+    }
+    function clearSearch() {
+        if (searchState[currentTab]) { searchState[currentTab].q = ''; searchState[currentTab].fam = 'all'; }
+        const el = document.getElementById('records-search');
+        if (el) { el.value = ''; if (typeof el.focus === 'function') el.focus(); }
+        renderRecords();
+    }
+    function setFamilyFilter(f) {
+        if (searchState[currentTab]) searchState[currentTab].fam = f;
+        renderRecords();
+    }
+
+    function specCellsFor(item) {
+        if (Array.isArray(item.dimensionsList) && item.dimensionsList.length > 0) {
+            return item.dimensionsList.map(d => ({ k: d.name, v: String(Number(d.value)), u: d.unit || '' }));
+        }
+        // سجلات قديمة بدون قائمة أبعاد: نقرأ النص "قطر: 10 mm × سمك: 2 mm"
+        return String(item.dimensions || '').split('×').map(x => x.trim()).filter(Boolean).map(part => {
+            const i = part.indexOf(':');
+            const k = i > -1 ? part.slice(0, i).trim() : '';
+            const rest = i > -1 ? part.slice(i + 1).trim() : part;
+            const m = rest.match(/^([0-9.]+)\s*(mm|cm|m)?$/i);
+            return m ? { k: k, v: m[1], u: m[2] || '' } : { k: k, v: rest, u: '' };
+        });
+    }
+
+    function renderRecords() {
+        const tab = currentTab;
+        const listContainer = document.getElementById('records-list');
+        const st = searchState[tab];
+        if (!listContainer || !st) return;
+        const all = records[tab] || [];
+
+        const searchEl = document.getElementById('records-search');
+        if (searchEl && searchEl.value !== st.q) searchEl.value = st.q;
+        const clearBtn = document.getElementById('search-clear');
+        if (clearBtn) clearBtn.style.display = (st.q || st.fam !== 'all') ? '' : 'none';
+
+        // شرائح نوع الخامة (الأعداد بعد البحث النصي)
+        const textFiltered = filterByText(all, tab);
+        const counts = {};
+        textFiltered.forEach(it => { const f = materialFamily(it.material); counts[f] = (counts[f] || 0) + 1; });
+        const chipsEl = document.getElementById('family-chips');
+        if (chipsEl) {
+            let chips = `<button type="button" class="chip ${st.fam === 'all' ? 'active' : ''}" onclick="setFamilyFilter('all')">الكل <span class="cnt">${textFiltered.length}</span></button>`;
+            FAMILY_ORDER.forEach(f => {
+                if (!counts[f] && st.fam !== f) return;
+                const meta = FAMILY_META[f];
+                chips += `<button type="button" class="chip ${st.fam === f ? 'active' : ''}" onclick="setFamilyFilter('${f}')"><span class="dot" style="--c:${meta.color}"></span>${meta.label} <span class="cnt">${counts[f] || 0}</span></button>`;
+            });
+            chipsEl.innerHTML = all.length > 0 ? chips : '';
+        }
+
+        const list = getVisibleRecords(tab);
+        let totalW = 0;
+        list.forEach(it => { totalW += parseFloat(it.weight) || 0; });
+        const filtered = !!(st.q.trim() || st.fam !== 'all');
+        const sumEl = document.getElementById('records-summary');
+        if (sumEl) {
+            sumEl.style.display = all.length > 0 ? '' : 'none';
+            sumEl.innerHTML = (filtered
+                ? `<span>النتائج <b>${list.length}</b> من <b>${all.length}</b> صنف</span>`
+                : `<span><b>${all.length}</b> صنف</span>`)
+                + `<span>إجمالي الوزن التقريبي <b>${totalW.toFixed(2)}</b> كجم</span>`;
+        }
+
+        if (all.length === 0) {
+            const emptyMsg = tab === 'purchases'
+                ? 'لا توجد مشتريات بعد. سجّل الصنف في «النواقص» ثم اضغط «تم الشراء» لنقله هنا.'
+                : 'لا توجد أصناف في النواقص حتى الآن. أضف أول صنف من النموذج أعلاه.';
+            listContainer.innerHTML = `<div class="empty">${emptyMsg}</div>`;
+            return;
+        }
+        if (list.length === 0) {
+            const what = st.q.trim() ? `«${escapeHtml(st.q.trim())}»` : 'هذا النوع';
+            listContainer.innerHTML = `<div class="empty">لا توجد نتائج مطابقة لـ ${what}.<br>جرّب كلمة أقصر أو امسح البحث.<br><button type="button" class="btn btn-ghost" onclick="clearSearch()">مسح البحث</button></div>`;
             return;
         }
 
-        currentList.forEach(item => {
-            const byText = currentTab === 'shortages'
-                ? `سُجّل بواسطة: ${escapeHtml(displayName(item.createdBy))}`
-                : `سُجّل بواسطة: ${escapeHtml(displayName(item.createdBy))} — تم الشراء بواسطة: ${escapeHtml(displayName(item.purchasedBy))}`;
-            const checkboxHTML = currentTab === 'shortages' 
-                ? `<div class="transfer-box">
-                        <input type="checkbox" onchange="moveToPurchases(${item.id})" title="نقل إلى المشتريات">
-                        <span>تم الشراء</span>
-                   </div>` 
-                : '';
+        listContainer.innerHTML = list.map(item => {
+            const fam = FAMILY_META[materialFamily(item.material)];
+            const cells = specCellsFor(item).map(c =>
+                `<div class="spec-cell"><span class="spec-k">${escapeHtml(c.k || 'المقاس')}</span><span class="spec-v">${escapeHtml(c.v)}${c.u ? `<i>${escapeHtml(c.u)}</i>` : ''}</span></div>`
+            ).join('');
+            const weightCell = `<div class="spec-cell spec-w"><span class="spec-k">الوزن التقريبي</span><span class="spec-v">${escapeHtml(item.weight || '0.00')}<i>كجم</i></span></div>`;
 
-            const dateDisplay = currentTab === 'shortages'
-                ? `<span class="item-date">تاريخ النقص: ${item.date}</span>`
-                : `<span class="item-date">تاريخ الشراء: <strong>${item.purchaseDate || item.date}</strong> ${item.purchaseDate && item.purchaseDate !== item.date ? `(طُلب في: ${item.date})` : ''}</span>`;
+            const meta = tab === 'shortages'
+                ? `<span>تاريخ النقص <b class="num">${escapeHtml(item.date)}</b></span><span>سُجّل بواسطة <b>${escapeHtml(displayName(item.createdBy))}</b></span>`
+                : `<span>تاريخ الشراء <b class="num">${escapeHtml(item.purchaseDate || item.date)}</b></span>`
+                  + (item.purchaseDate && item.purchaseDate !== item.date ? `<span>طُلب في <b class="num">${escapeHtml(item.date)}</b></span>` : '')
+                  + `<span>سُجّل بواسطة <b>${escapeHtml(displayName(item.createdBy))}</b></span>`
+                  + (item.purchasedBy ? `<span>تم الشراء بواسطة <b>${escapeHtml(displayName(item.purchasedBy))}</b></span>` : '');
 
-            listContainer.innerHTML += `
-                <div class="item-card ${currentTab === 'purchases' ? 'purchased' : ''}">
-                    ${checkboxHTML}
-                    <div class="item-details">
-                        <strong>${item.shape} - ${item.material}</strong> (العدد: ${item.qty})<br>
-                        <span>${item.dimensions}</span><br>
-                        <span class="badge-weight">الوزن التقريبي: ${item.weight || '0.00'} كجم</span>
-                        ${dateDisplay}<br>
-                        <span class="item-date">${byText}</span>
+            const buyBtn = tab === 'shortages'
+                ? `<button type="button" class="btn-buy" onclick="moveToPurchases(${Number(item.id)})">تم الشراء</button>` : '';
+
+            return `
+                <article class="rec ${tab === 'purchases' ? 'purchased' : ''}" style="--fam:${fam.color}">
+                    <div class="rec-top">
+                        <div class="rec-title"><span class="rec-shape">${escapeHtml(item.shape)}</span><span class="rec-mat">${escapeHtml(item.material)}</span></div>
+                        <span class="rec-qty">× ${escapeHtml(item.qty)}</span>
                     </div>
-                    <button class="btn btn-danger" onclick="deleteRecord(${item.id})">حذف</button>
-                </div>
-            `;
-        });
+                    <div class="spec">${cells}${weightCell}</div>
+                    <div class="rec-meta">${meta}</div>
+                    <div class="rec-actions">
+                        ${buyBtn}
+                        <button type="button" class="btn btn-danger" onclick="deleteRecord(${Number(item.id)})">حذف</button>
+                    </div>
+                </article>`;
+        }).join('');
     }
 
     async function deleteRecord(id) {
@@ -2140,7 +2322,7 @@
                 matListEl.innerHTML += `
                     <div class="admin-row">
                         <div class="admin-row-info">
-                            <strong>${matName}</strong><br>
+                            <strong>${escapeHtml(matName)}</strong><br>
                             <span style="color:#64748b; font-size:0.8rem;">الكثافة: ${density} جم/سم³</span>
                         </div>
                         <div class="admin-row-actions">
@@ -2161,8 +2343,8 @@
                 shapeListEl.innerHTML += `
                     <div class="admin-row">
                         <div class="admin-row-info">
-                            <strong>${shapeName}</strong><br>
-                            <span style="color:#64748b; font-size:0.8rem;">الأبعاد: ${dimsText}</span>
+                            <strong>${escapeHtml(shapeName)}</strong><br>
+                            <span style="color:#64748b; font-size:0.8rem;">الأبعاد: ${escapeHtml(dimsText)}</span>
                         </div>
                         <div class="admin-row-actions">
                             <button class="btn btn-edit" onclick="startEditShape(decodeURIComponent('${encodedShape}'))">تعديل</button>
@@ -2525,23 +2707,31 @@
         reader.readAsText(file, 'utf-8');
     }
 
+    function csvCell(v) {
+        return '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"';
+    }
+
     function exportToExcel() {
-        const currentList = records[currentTab];
-        if (currentList.length === 0) {
+        if ((records[currentTab] || []).length === 0) {
             alert("القائمة فارغة، لا يوجد شيء لتصديره.");
             return;
         }
+        const currentList = getVisibleRecords();   // يُصدَّر ما هو ظاهر بعد البحث
+        if (currentList.length === 0) {
+            alert("لا توجد نتائج مطابقة للبحث لتصديرها.");
+            return;
+        }
 
-        let csvContent = "\uFEFF";
+        let csvContent = "﻿";
         if (currentTab === 'shortages') {
             csvContent += "تاريخ النقص,الشكل الهندسي,الأبعاد والوحدات,نوع الخامة,الكمية,الوزن التقريبي (كجم),سُجّل بواسطة\n";
             currentList.forEach(item => {
-                csvContent += `"${item.date}","${item.shape}","${item.dimensions}","${item.material}","${item.qty}","${item.weight || 0}","${displayName(item.createdBy)}"\n`;
+                csvContent += [item.date, item.shape, item.dimensions, item.material, item.qty, item.weight || 0, displayName(item.createdBy)].map(csvCell).join(',') + "\n";
             });
         } else {
             csvContent += "تاريخ الشراء,تاريخ الطلب,الشكل الهندسي,الأبعاد والوحدات,نوع الخامة,الكمية,الوزن التقريبي (كجم),سُجّل بواسطة,تم الشراء بواسطة\n";
             currentList.forEach(item => {
-                csvContent += `"${item.purchaseDate || item.date}","${item.date}","${item.shape}","${item.dimensions}","${item.material}","${item.qty}","${item.weight || 0}","${displayName(item.createdBy)}","${displayName(item.purchasedBy)}"\n`;
+                csvContent += [item.purchaseDate || item.date, item.date, item.shape, item.dimensions, item.material, item.qty, item.weight || 0, displayName(item.createdBy), displayName(item.purchasedBy)].map(csvCell).join(',') + "\n";
             });
         }
 
