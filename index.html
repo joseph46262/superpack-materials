@@ -213,31 +213,85 @@
             padding: 6px 12px; font-weight: bold; cursor: pointer; white-space: nowrap;
         }
 
-        .nav-tabs {
-            display: flex;
+        .app-body { display: flex; align-items: stretch; min-height: calc(100vh - 90px); }
+        .app-main { flex: 1; min-width: 0; }
+        .sidebar {
+            width: 250px;
+            flex-shrink: 0;
             background: var(--card);
-            border-bottom: 1px solid #cbd5e1;
-            position: sticky;
-            top: 0;
-            z-index: 10;
+            border-inline-end: 1px solid #cbd5e1;
+            z-index: 60;
         }
-        .nav-btn {
-            flex: 1;
-            padding: 12px 5px;
+        .sidebar-inner { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 10px 8px 20px; }
+        .tree-title { font-size: 0.78rem; font-weight: bold; color: #94a3b8; padding: 6px 10px 8px; letter-spacing: 0.5px; }
+        .tree, .tree-children { list-style: none; margin: 0; padding: 0; }
+        .tree-item {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            width: 100%;
+            padding: 11px 12px;
+            margin-bottom: 2px;
             border: none;
+            border-radius: 8px;
             background: none;
-            font-weight: bold;
-            color: #64748b;
+            color: #475569;
+            font-size: 0.95rem;
+            font-weight: 600;
+            text-align: right;
             cursor: pointer;
-            border-bottom: 3px solid transparent;
         }
-        .nav-btn.active {
-            color: var(--primary);
-            border-bottom-color: var(--primary);
-            background-color: #eff6ff;
+        .tree-item:hover { background: #f1f5f9; }
+        .tree-item.active { background: #dbeafe; color: var(--primary); }
+        .tree-item .ti-ico { width: 22px; text-align: center; flex-shrink: 0; }
+        .tree-item .ti-text { flex: 1; }
+        .tree-parent.active-parent { color: var(--primary); }
+        .tree-arrow { font-size: 0.8rem; transition: transform 0.15s; transform: rotate(90deg); color: #94a3b8; }
+        .tree-group.open > .tree-parent .tree-arrow { transform: rotate(0deg); }
+        .tree-children {
+            display: none;
+            margin-inline-start: 22px;
+            padding-inline-start: 6px;
+            border-inline-start: 2px solid #cbd5e1;
+        }
+        .tree-group.open > .tree-children { display: block; }
+        .tree-item.sub { font-size: 0.9rem; padding: 9px 10px; font-weight: 500; }
+        .menu-toggle {
+            display: none;
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .sidebar-overlay { display: none; }
+
+        @media (max-width: 820px) {
+            .menu-toggle { display: inline-block; }
+            .sidebar {
+                position: fixed;
+                top: 0; bottom: 0; right: 0;
+                width: 270px;
+                max-width: 82vw;
+                transform: translateX(100%);
+                transition: transform 0.2s ease;
+                box-shadow: none;
+            }
+            .sidebar.open { transform: translateX(0); box-shadow: -6px 0 24px rgba(15, 23, 42, 0.25); }
+            .sidebar-inner { max-height: 100vh; padding-top: 16px; }
+            .sidebar-overlay.show {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background: rgba(15, 23, 42, 0.45);
+                z-index: 55;
+            }
         }
 
-        .container { padding: 15px; max-width: 650px; margin: auto; position: relative; z-index: 2; }
+        .container { padding: 15px; max-width: 760px; margin: auto; position: relative; z-index: 2; }
         .tab-content { display: none; }
 
         .card {
@@ -249,13 +303,14 @@
         }
         .form-group { margin-bottom: 12px; text-align: right; }
         label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.9rem; }
-        input[type="text"], input[type="number"], input[type="date"], input[type="password"], select {
+        input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"], select {
             width: 100%;
             padding: 10px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
             font-size: 1rem;
         }
+        #login-screen input { padding: 14px 12px; font-size: 1.1rem; }
         .input-error {
             border-color: var(--danger) !important;
             background-color: #fef2f2 !important;
@@ -416,6 +471,7 @@
         <span>تسجيل خامات سوبرباك لتصنيع ماكينات التعبئة والتغليف</span>
     </header>
     <div class="sync-bar">
+        <button type="button" class="menu-toggle" onclick="toggleSidebar()">☰ القائمة</button>
         <span id="sync-status">v14 — جاهز للعمل</span>
         <span id="sync-user" class="sync-user"></span>
         <div class="sync-actions">
@@ -427,12 +483,28 @@
 
     <div id="sync-alert" class="sync-alert"></div>
 
-    <div class="nav-tabs">
-        <button class="nav-btn active" id="tab-shortages" onclick="switchTab('shortages')">النواقص (المطلوب)</button>
-        <button class="nav-btn" id="tab-purchases" onclick="switchTab('purchases')">المشتريات (المستلم)</button>
-        <button class="nav-btn" id="tab-admin" onclick="switchTab('admin')">إعدادات البرنامج</button>
-    </div>
+    <div class="app-body">
+    <nav class="sidebar" id="sidebar" aria-label="القائمة الرئيسية">
+        <div class="sidebar-inner">
+            <div class="tree-title">القائمة</div>
+            <ul class="tree">
+                <li><button type="button" class="tree-item active" id="tab-shortages" onclick="switchTab('shortages')"><span class="ti-ico">📋</span><span class="ti-text">النواقص (المطلوب)</span></button></li>
+                <li><button type="button" class="tree-item" id="tab-purchases" onclick="switchTab('purchases')"><span class="ti-ico">🛒</span><span class="ti-text">المشتريات (المستلم)</span></button></li>
+                <li class="tree-group" id="tree-settings">
+                    <button type="button" class="tree-item tree-parent" id="tab-admin" onclick="onSettingsParentClick()"><span class="ti-ico">⚙️</span><span class="ti-text">إعدادات البرنامج</span><span class="tree-arrow">▾</span></button>
+                    <ul class="tree-children">
+                        <li><button type="button" class="tree-item sub" id="sub-backup" onclick="switchTab('admin','backup')"><span class="ti-ico">💾</span><span class="ti-text">النسخ الاحتياطي</span></button></li>
+                        <li class="admin-only"><button type="button" class="tree-item sub" id="sub-materials" onclick="switchTab('admin','materials')"><span class="ti-ico">🧱</span><span class="ti-text">أنواع الخامات</span></button></li>
+                        <li class="admin-only"><button type="button" class="tree-item sub" id="sub-shapes" onclick="switchTab('admin','shapes')"><span class="ti-ico">📐</span><span class="ti-text">الأشكال الهندسية</span></button></li>
+                        <li class="admin-only"><button type="button" class="tree-item sub" id="sub-log" onclick="switchTab('admin','log')"><span class="ti-ico">📜</span><span class="ti-text">سجل العمليات</span></button></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </nav>
+    <div id="sidebar-overlay" class="sidebar-overlay" onclick="closeSidebar()"></div>
 
+    <div class="app-main">
     <div class="container">
         <div id="main-form-section" class="card">
             <h3 id="form-title" style="margin-top:0; color:var(--primary);">إضافة إلى قائمة النواقص</h3>
@@ -493,13 +565,13 @@
             </div>
 
             <div id="admin-controls" style="display:none;">
-                <div class="card">
+                <div class="card" id="panel-log">
                     <h3 style="margin-top:0;">سجل العمليات (من فعل ماذا ومتى)</h3>
                     <button class="btn btn-primary" onclick="loadActivityLog()">عرض آخر 50 عملية</button>
                     <div id="activity-log-list" style="margin-top:10px;"></div>
                 </div>
 
-                <div class="card">
+                <div class="card" id="panel-materials">
                     <h3 style="margin-top:0;">إدارة أنواع الخامات (إضافة / تعديل / حذف)</h3>
                     <div class="form-group">
                         <label>اسم الخامة الجديدة:</label>
@@ -531,7 +603,7 @@
                     <div id="admin-materials-list" class="admin-list"></div>
                 </div>
 
-                <div class="card">
+                <div class="card" id="panel-shapes">
                     <h3 style="margin-top:0;">إدارة الأشكال الهندسية (إضافة / تعديل / حذف)</h3>
                     <div class="form-group">
                         <label>اسم الشكل الجديد:</label>
@@ -565,6 +637,8 @@
             </div>
         </div>
     </div>
+    </div>
+    </div>
 </div>
 
 <script>
@@ -580,7 +654,7 @@
     const LEGACY_ROOT = "superpack_warehouse_v1";   // القاعدة القديمة (تُقرأ مرة واحدة للنقل فقط)
 
     // حسابات الأدمن (إدارة الخامات/الأشكال/الاستعادة). أضف أو احذف إيميلات هنا بحروف صغيرة.
-    const ADMIN_EMAILS = ["purchingorder@superpackegypt.com", "josephdos46262@gmail.com"];
+    const ADMIN_EMAILS = ["josephdos46262@gmail.com"];
     // أسماء ظاهرة بدل الإيميل في "سُجّل بواسطة" (اختياري). مثال: "name@x.com": "أحمد"
     const USER_NAMES = {};
 
@@ -936,14 +1010,70 @@
         showMainAppScreen();
     }
 
-    function applyAdminAccess() {
+    let currentAdminSub = 'backup';
+    let settingsOpen = false;
+    let sidebarOpen = false;
+
+    function setSettingsOpen(open) {
+        settingsOpen = !!open;
+        const g = document.getElementById('tree-settings');
+        if (g) g.classList.toggle('open', settingsOpen);
+    }
+
+    function openSidebar() {
+        sidebarOpen = true;
+        const sb = document.getElementById('sidebar');
+        const ov = document.getElementById('sidebar-overlay');
+        if (sb) sb.classList.add('open');
+        if (ov) ov.classList.add('show');
+    }
+    function closeSidebar() {
+        sidebarOpen = false;
+        const sb = document.getElementById('sidebar');
+        const ov = document.getElementById('sidebar-overlay');
+        if (sb) sb.classList.remove('open');
+        if (ov) ov.classList.remove('show');
+    }
+    function toggleSidebar() { if (sidebarOpen) closeSidebar(); else openSidebar(); }
+
+    function onSettingsParentClick() {
+        if (currentTab !== 'admin') {
+            switchTab('admin', currentAdminSub, true);
+        } else {
+            setSettingsOpen(!settingsOpen);
+        }
+    }
+
+    // عناصر الأدمن في الشجرة تظهر للأدمن فقط
+    function applyAdminVisibility() {
         const admin = isAdminUser();
-        const denied = document.getElementById('admin-denied-box');
-        const controls = document.getElementById('admin-controls');
+        document.querySelectorAll('.admin-only').forEach(el => { el.style.display = admin ? '' : 'none'; });
         const restoreBtn = document.getElementById('restore-btn');
-        if (denied) denied.style.display = admin ? 'none' : 'block';
-        if (controls) controls.style.display = admin ? 'block' : 'none';
         if (restoreBtn) restoreBtn.style.display = admin ? '' : 'none';
+        const denied = document.getElementById('admin-denied-box');
+        if (denied) denied.style.display = 'none';
+        if (!admin && currentAdminSub !== 'backup') currentAdminSub = 'backup';
+    }
+
+    function applyAdminAccess() {
+        applyAdminVisibility();
+        if (currentTab === 'admin') showAdminPanel(currentAdminSub);
+    }
+
+    // إظهار لوحة واحدة فقط من لوحات الإعدادات
+    function showAdminPanel(sub) {
+        const admin = isAdminUser();
+        if (!admin && sub !== 'backup') sub = 'backup';
+        currentAdminSub = sub;
+        const map = { backup: 'backup-section-card', log: 'panel-log', materials: 'panel-materials', shapes: 'panel-shapes' };
+        Object.keys(map).forEach(k => {
+            const el = document.getElementById(map[k]);
+            if (el) el.style.display = (k === sub) ? 'block' : 'none';
+        });
+        const controls = document.getElementById('admin-controls');
+        if (controls) controls.style.display = (admin && sub !== 'backup') ? 'block' : 'none';
+        if (sub === 'materials' || sub === 'shapes') renderAdminLists();
+        if (sub === 'log' && admin) loadActivityLog();
     }
 
     // ============================================================
@@ -1819,29 +1949,36 @@
             `الوزن التقريبي: ${w.total} كجم (للقطعة: ${w.single} كجم)`;
     }
 
-    function switchTab(tab) {
+    function switchTab(tab, sub, keepSidebarOpen) {
         currentTab = tab;
         clearValidationError();
-        document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
-        document.getElementById('tab-' + tab).classList.add('active');
+        document.querySelectorAll('.tree-item').forEach(btn => btn.classList.remove('active'));
+        const parentBtn = document.getElementById('tab-admin');
+        if (parentBtn) parentBtn.classList.toggle('active-parent', tab === 'admin');
 
         const mainForm = document.getElementById('main-form-section');
         const recordsSec = document.getElementById('records-section');
         const adminSec = document.getElementById('admin-section');
 
         if (tab === 'admin') {
+            const target = sub || currentAdminSub || 'backup';
             mainForm.style.display = 'none';
             recordsSec.style.display = 'none';
             adminSec.style.display = 'block';
-            applyAdminAccess();
-            renderAdminLists();
+            setSettingsOpen(true);
+            applyAdminVisibility();
+            showAdminPanel(target);
+            const subBtn = document.getElementById('sub-' + currentAdminSub);
+            if (subBtn) subBtn.classList.add('active');
         } else if (tab === 'purchases') {
+            const b = document.getElementById('tab-purchases'); if (b) b.classList.add('active');
             mainForm.style.display = 'none';
             recordsSec.style.display = 'block';
             adminSec.style.display = 'none';
             document.getElementById('list-title').innerText = 'سجل المشتريات (الواردة من النواقص)';
             renderRecords();
         } else {
+            const b = document.getElementById('tab-shortages'); if (b) b.classList.add('active');
             mainForm.style.display = 'block';
             recordsSec.style.display = 'block';
             adminSec.style.display = 'none';
@@ -1850,6 +1987,8 @@
             document.getElementById('list-title').innerText = 'سجل النواقص (علم "تم الشراء" للنقل للمشتريات)';
             renderRecords();
         }
+        if (!keepSidebarOpen) closeSidebar();
+        if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
     }
 
     async function addRecord() {
