@@ -440,6 +440,32 @@
         .admin-row-info { flex: 1; line-height: 1.4; }
         .admin-row-actions { display: flex; gap: 6px; }
         .edit-panel { background: var(--steel-100); border: 1px solid var(--steel-300); padding: 12px; border-radius: 6px; margin-top: 12px; }
+
+        /* ===== نجوم الأهمية / المجموعات / الاستلام ===== */
+        .stars-input { display:flex; gap:4px; direction:ltr; justify-content:flex-end; }
+        .stars-input button, .stars button { background:none; border:0; padding:2px 3px; font-size:1.55rem; line-height:1; color:#c5ccd3; cursor:pointer; }
+        .stars button { font-size:1.15rem; padding:1px 2px; }
+        .stars-input button.on, .stars button.on { color:#e8a317; }
+        .stars { display:inline-flex; direction:ltr; align-items:center; gap:0; }
+        .stars.ro button { cursor:default; }
+        .stars-lbl { font-size:.72rem; color:var(--steel-500); margin-inline-start:6px; }
+        .grp { margin-top:14px; }
+        .grp-head { width:100%; display:flex; align-items:center; gap:10px; flex-wrap:wrap; text-align:right; background:var(--ink,#1f2a35); color:#fff; border:0; border-inline-start:6px solid var(--fam,#8a95a1); border-radius:6px; padding:9px 12px; cursor:pointer; font:inherit; }
+        .grp-head .g-name { font-weight:700; font-size:1rem; }
+        .grp-head .g-sum { font-size:.78rem; opacity:.85; margin-inline-start:auto; display:flex; gap:12px; flex-wrap:wrap; }
+        .grp-head .g-arrow { transition:transform .15s; }
+        .grp.closed .g-arrow { transform:rotate(90deg); }
+        .grp.closed .grp-body { display:none; }
+        .grp-body { padding-top:8px; }
+        .badge-rej { background:#fde8e6; color:#a32a1f; border:1px solid #f3b7b1; border-radius:4px; padding:1px 8px; font-size:.78rem; font-weight:700; }
+        .badge-ok { background:#e3f4ea; color:#176a3a; border:1px solid #a9dcbc; border-radius:4px; padding:1px 8px; font-size:.78rem; font-weight:700; }
+        .recv-overlay { position:fixed; inset:0; background:rgba(15,23,32,.55); z-index:300; display:none; align-items:center; justify-content:center; padding:14px; }
+        .recv-box { background:#fff; border-radius:10px; width:100%; max-width:440px; max-height:92vh; overflow:auto; padding:18px; }
+        .recv-box h3 { margin:0 0 4px; color:var(--primary); }
+        .recv-sub { font-size:.82rem; color:var(--steel-500); margin-bottom:12px; }
+        .recv-check { display:flex; gap:10px; align-items:flex-start; background:#f3f6f9; border:1px solid #d5dde5; border-radius:8px; padding:10px; margin:10px 0; cursor:pointer; }
+        .recv-check input { width:22px; height:22px; margin-top:2px; flex:none; }
+        .recv-warn { font-size:.8rem; color:#a32a1f; margin:-4px 0 8px; }
     </style>
 </head>
 <body>
@@ -495,6 +521,7 @@
             <ul class="tree">
                 <li><button type="button" class="tree-item active" id="tab-shortages" onclick="switchTab('shortages')"><span class="ti-ico">📋</span><span class="ti-text">النواقص (المطلوب)</span></button></li>
                 <li><button type="button" class="tree-item" id="tab-purchases" onclick="switchTab('purchases')"><span class="ti-ico">🛒</span><span class="ti-text">المشتريات (المستلم)</span></button></li>
+                <li><button type="button" class="tree-item" id="tab-returns" onclick="switchTab('returns')"><span class="ti-ico">↩️</span><span class="ti-text">المرتجعات للمورد</span></button></li>
                 <li class="tree-group" id="tree-settings">
                     <button type="button" class="tree-item tree-parent" id="tab-admin" onclick="onSettingsParentClick()"><span class="ti-ico">⚙️</span><span class="ti-text">إعدادات البرنامج</span><span class="tree-arrow">▾</span></button>
                     <ul class="tree-children">
@@ -533,6 +560,11 @@
                     <label>نوع الخامة:</label>
                     <select id="material-select" onchange="updateLiveWeight(); clearFieldError(this);"></select>
                 </div>
+            </div>
+
+            <div class="form-group">
+                <label>درجة الأهمية والاستعجال (5 = الأهم):</label>
+                <div id="stars-input" class="stars-input"></div>
             </div>
 
             <div class="dim-title">الأبعاد</div>
@@ -630,6 +662,10 @@
                         <label>الأبعاد المعرفة للشكل (افصل بينها بفاصلة):</label>
                         <input type="text" id="new-shape-dims" placeholder="مثال: قطر, سمك, طول">
                     </div>
+                    <div class="form-group">
+                        <label>وحدة الشراء الثابتة للشكل:</label>
+                        <select id="new-shape-unit"><option value="pc">قطعة</option><option value="m">متر</option></select>
+                    </div>
                     <button class="btn btn-success" onclick="addNewShape()">إضافة الشكل</button>
 
                     <div id="edit-shape-panel" class="edit-panel" style="display:none;">
@@ -642,6 +678,10 @@
                         <div class="form-group">
                             <label>الأبعاد المعرفة للشكل (افصل بينها بفاصلة):</label>
                             <input type="text" id="edit-shape-dims" placeholder="مثال: قطر, سمك, طول">
+                        </div>
+                        <div class="form-group">
+                            <label>وحدة الشراء الثابتة للشكل:</label>
+                            <select id="edit-shape-unit"><option value="pc">قطعة</option><option value="m">متر</option></select>
                         </div>
                         <div class="btn-row">
                             <button class="btn btn-primary" onclick="saveEditedShape()">حفظ التعديل</button>
@@ -658,6 +698,34 @@
     </div>
 </div>
 
+
+<div id="recv-modal" class="recv-overlay" onclick="if(event.target===this)closeReceive()">
+    <div class="recv-box">
+        <h3>استلام الخامة</h3>
+        <div class="recv-sub" id="recv-sub"></div>
+        <div class="form-group">
+            <label id="recv-qty-label">الكمية الفعلية المشتراة:</label>
+            <input type="number" id="recv-qty" min="0" step="any" inputmode="decimal">
+        </div>
+        <div class="form-group">
+            <label>تاريخ الوصول:</label>
+            <input type="date" id="recv-date">
+        </div>
+        <label class="recv-check">
+            <input type="checkbox" id="recv-good">
+            <span><b>الخامة جيدة وصالحة للإنتاج</b><br><span style="font-size:.78rem;color:#5a6b7b;">لو لم تضع العلامة تُعتبر الخامة مرفوضة وتنتقل لتقرير «المرتجعات للمورد».</span></span>
+        </label>
+        <div class="form-group">
+            <label>ملاحظات (اختياري، مثل سبب الرفض):</label>
+            <input type="text" id="recv-note" maxlength="200">
+        </div>
+        <div id="recv-err" class="recv-warn"></div>
+        <div class="btn-row">
+            <button class="btn btn-primary" onclick="confirmReceive()">تسجيل الاستلام</button>
+            <button class="btn btn-secondary" onclick="closeReceive()">إلغاء</button>
+        </div>
+    </div>
+</div>
 <script>
     const LOGO_CANDIDATES = [
         "./icon-512.png",
@@ -681,6 +749,7 @@
         shapes: 'ws_shapes_v3',
         materials: 'ws_materials_v3',
         records: 'ws_records_v3',
+        shapeUnits: 'ws_shape_units_v1',
         lastLocalSyncTs: 'ws_last_local_sync_ts_v1'
     };
     let currentTab = 'shortages';
@@ -806,6 +875,8 @@
     let shapes = safeJsonParse(localStorage.getItem(STORAGE_KEYS.shapes), null) || JSON.parse(JSON.stringify(defaultShapes));
     let materials = safeJsonParse(localStorage.getItem(STORAGE_KEYS.materials), null) || JSON.parse(JSON.stringify(defaultMaterials));
     let records = safeJsonParse(localStorage.getItem(STORAGE_KEYS.records), null) || { shortages: [], purchases: [] };
+    let shapeUnits = safeJsonParse(localStorage.getItem(STORAGE_KEYS.shapeUnits), null) || {};
+    if (typeof shapeUnits !== 'object' || Array.isArray(shapeUnits)) shapeUnits = {};
     if (!Array.isArray(records.shortages)) records.shortages = [];
     if (!Array.isArray(records.purchases)) records.purchases = [];
 
@@ -1184,6 +1255,58 @@
         return Date.now() * 1000 + Math.floor(Math.random() * 1000);
     }
 
+    // وحدة الشراء الثابتة لكل شكل (من جدول الشركة). الأدمن يغيرها من «الأشكال الهندسية».
+    const DEFAULT_SHAPE_UNITS = {
+        "ماسورة": "m", "ماسورة استيم": "m", "ماسورة سملس": "m", "ماسورة لحام": "m",
+        "فلانشة": "pc", "اكس براس": "pc", "عمود": "m", "مسدس": "m", "طنابير": "pc",
+        "خوصة": "m", "خوص/ة": "m", "لوح": "pc", "شريحة": "pc", "مربع": "m", "علبة": "pc",
+        "كمرة U": "m", "زاوية": "m", "زوية": "m"
+    };
+    function shapeUnit(name) {
+        if (shapeUnits[name] === 'm' || shapeUnits[name] === 'pc') return shapeUnits[name];
+        const n = normalizeAr(name);
+        const keys = Object.keys(DEFAULT_SHAPE_UNITS);
+        for (let i = 0; i < keys.length; i++) {
+            if (normalizeAr(keys[i]) === n) return DEFAULT_SHAPE_UNITS[keys[i]];
+        }
+        return 'pc';
+    }
+    function unitLabel(u, plural) { return u === 'm' ? 'متر' : 'قطعة'; }
+    function tabCol(t) { return t === 'returns' ? 'purchases' : t; }
+    function tabList(t) {
+        if (t === 'shortages') return records.shortages;
+        if (t === 'purchases') return records.purchases.filter(r => r.accepted !== false);
+        if (t === 'returns') return records.purchases.filter(r => r.accepted === false);
+        return [];
+    }
+    function starsHtml(n, id) {
+        n = Number(n) || 0;
+        let h = '';
+        for (let i = 1; i <= 5; i++) {
+            h += id ? `<button type="button" class="${i <= n ? 'on' : ''}" onclick="setItemStars(${Number(id)}, ${i})" aria-label="${i} من 5">★</button>`
+                    : `<button type="button" tabindex="-1" class="${i <= n ? 'on' : ''}">★</button>`;
+        }
+        return `<span class="stars ${id ? '' : 'ro'}">${h}</span>`;
+    }
+    let formStars = 3;
+    function renderFormStars() {
+        const el = document.getElementById('stars-input');
+        if (!el) return;
+        let h = '';
+        for (let i = 1; i <= 5; i++) h += `<button type="button" class="${i <= formStars ? 'on' : ''}" onclick="setFormStars(${i})" aria-label="${i} من 5">★</button>`;
+        el.innerHTML = h;
+    }
+    function setFormStars(n) { formStars = n; renderFormStars(); }
+    async function setItemStars(id, n) {
+        const it = records.shortages.find(x => x.id === id);
+        if (!it || it.stars === n) return;
+        it.stars = n;
+        queueOp(`shortages/${it.id}`, sanitizeRecord(it));
+        queueLog('stars', `أهمية ${n}/5: ${it.shape} - ${it.material} | ${it.dimensions}`);
+        renderRecords();
+        await saveAndSyncAll(false);
+    }
+
     function sanitizeRecord(item) {
         if (!item.id || !Number(item.id)) item.id = newId();
         const out = {
@@ -1207,6 +1330,15 @@
         if (item.createdAt) out.createdAt = String(item.createdAt);
         if (item.purchasedBy) out.purchasedBy = String(item.purchasedBy);
         if (item.purchasedAt) out.purchasedAt = String(item.purchasedAt);
+        const st = Math.round(Number(item.stars));
+        if (st >= 1 && st <= 5) out.stars = st;
+        if (item.actualQty !== undefined && item.actualQty !== null && item.actualQty !== '' && Number(item.actualQty) >= 0) out.actualQty = Number(item.actualQty);
+        if (item.unit === 'm' || item.unit === 'pc') out.unit = item.unit;
+        if (item.arrivalDate) out.arrivalDate = String(item.arrivalDate);
+        if (typeof item.accepted === 'boolean') out.accepted = item.accepted;
+        if (item.receivedBy) out.receivedBy = String(item.receivedBy);
+        if (item.receivedAt) out.receivedAt = String(item.receivedAt);
+        if (item.receiveNote) out.receiveNote = String(item.receiveNote).slice(0, 200);
         return out;
     }
 
@@ -1215,6 +1347,7 @@
             localStorage.setItem(STORAGE_KEYS.shapes, JSON.stringify(shapes));
             localStorage.setItem(STORAGE_KEYS.materials, JSON.stringify(materials));
             localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(records));
+            localStorage.setItem(STORAGE_KEYS.shapeUnits, JSON.stringify(shapeUnits));
             localStorage.setItem(STORAGE_KEYS.lastLocalSyncTs, String(lastLocalEditTime));
         } catch (e) {
             console.warn("LocalStorage error:", e);
@@ -1477,7 +1610,8 @@
             shortages: Object.assign({}, c.shortages),
             purchases: Object.assign({}, c.purchases),
             shapes: Object.assign({}, c.shapes),
-            materials: Object.assign({}, c.materials)
+            materials: Object.assign({}, c.materials),
+            shapeUnits: Object.assign({}, c.shapeUnits)
         };
         // نعيد تطبيق التعديلات المعلقة فوق نسخة السيرفر حتى لا تختفي
         outbox.forEach(op => {
@@ -1499,6 +1633,9 @@
             const d = parseFloat(maps.materials[k]);
             if (d > 0) newMats[decKey(k)] = d;
         });
+        const newUnits = {};
+        Object.keys(maps.shapeUnits).forEach(k => { const v = maps.shapeUnits[k]; if (v === 'm' || v === 'pc') newUnits[decKey(k)] = v; });
+        shapeUnits = newUnits;
         if (Object.keys(newShapes).length > 0) shapes = newShapes;
         if (Object.keys(newMats).length > 0) materials = newMats;
         records = { shortages: mapToList(maps.shortages), purchases: mapToList(maps.purchases) };
@@ -1535,13 +1672,13 @@
             }
 
             setSyncStatus('جاري التحديث من السيرفر...');
-            const names = ['shortages', 'purchases', 'shapes', 'materials'];
+            const names = ['shortages', 'purchases', 'shapes', 'materials', 'shapeUnits'];
             const responses = await Promise.all(names.map(n => dbRequest('GET', n)));
             for (const r of responses) {
                 if (!r.ok) throw new HttpError(r.status);
             }
             const parts = await Promise.all(responses.map(readJson));
-            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {} };
+            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {}, shapeUnits: parts[4] || {} };
 
             maybeReconcileLocal(cloud.shortages, cloud.purchases);
             applyCloudSnapshot(cloud);
@@ -1657,6 +1794,7 @@
     }
 
     function initAppUI() {
+        renderFormStars();
         try {
             const dateEl = document.getElementById('item-date');
             if (dateEl && !dateEl.value) {
@@ -2008,13 +2146,21 @@
             showAdminPanel(target);
             const subBtn = document.getElementById('sub-' + currentAdminSub);
             if (subBtn) subBtn.classList.add('active');
+        } else if (tab === 'returns') {
+            const b = document.getElementById('tab-returns'); if (b) b.classList.add('active');
+            mainForm.style.display = 'none';
+            recordsSec.style.display = 'block';
+            adminSec.style.display = 'none';
+            document.getElementById('list-title').innerText = 'المرتجعات للمورد';
+            const hintR = document.getElementById('list-hint'); if (hintR) hintR.innerText = 'الخامات المستلمة التي لم تُعتمد كجيدة للإنتاج — تُرجع إلى المورد.';
+            renderRecords();
         } else if (tab === 'purchases') {
             const b = document.getElementById('tab-purchases'); if (b) b.classList.add('active');
             mainForm.style.display = 'none';
             recordsSec.style.display = 'block';
             adminSec.style.display = 'none';
             document.getElementById('list-title').innerText = 'سجل المشتريات';
-            const hintP = document.getElementById('list-hint'); if (hintP) hintP.innerText = 'الأصناف التي تم شراؤها، منقولة من قائمة النواقص.';
+            const hintP = document.getElementById('list-hint'); if (hintP) hintP.innerText = 'الأصناف المستلمة والمقبولة (جيدة للإنتاج)، مجمّعة حسب نوع الخامة.';
             renderRecords();
         } else {
             const b = document.getElementById('tab-shortages'); if (b) b.classList.add('active');
@@ -2024,7 +2170,7 @@
             document.getElementById('form-title').innerText = 'إضافة إلى قائمة النواقص';
             document.getElementById('date-label').innerText = 'تاريخ تسجيل النقص:';
             document.getElementById('list-title').innerText = 'سجل النواقص';
-            const hintS = document.getElementById('list-hint'); if (hintS) hintS.innerText = 'اضغط «تم الشراء» عند استلام الصنف لنقله إلى المشتريات.';
+            const hintS = document.getElementById('list-hint'); if (hintS) hintS.innerText = 'مرتبة حسب نوع الخامة ثم الأهمية (★5 أولاً). اضغط «تم الشراء / الاستلام» لتسجيل الكمية الفعلية والجودة.';
             renderRecords();
         }
         if (!keepSidebarOpen) closeSidebar();
@@ -2072,7 +2218,8 @@
             qty: validated.qty,
             weight: weightData.total,
             createdBy: session.email || '',
-            createdAt: new Date().toISOString()
+            createdAt: new Date().toISOString(),
+            stars: formStars
         };
 
         records.shortages.unshift(newRecord);
@@ -2082,40 +2229,69 @@
         await saveAndSyncAll(false);
         
         document.querySelectorAll('.dim-val').forEach(input => input.value = '');
+        formStars = 3; renderFormStars();
         updateLiveWeight();
     }
 
-    async function moveToPurchases(id) {
-        const itemIndex = records.shortages.findIndex(item => item.id === id);
-        if (itemIndex === -1) return;
+    let recvId = null;
+    function moveToPurchases(id) {
+        const item = records.shortages.find(x => x.id === id);
+        if (!item) return;
+        recvId = id;
+        const u = shapeUnit(item.shape);
+        document.getElementById('recv-sub').innerText = `${item.shape} — ${item.material} | ${item.dimensions} | المطلوب: ${item.qty}`;
+        document.getElementById('recv-qty-label').innerText = `الكمية الفعلية المشتراة (بوحدة: ${unitLabel(u)}):`;
+        document.getElementById('recv-qty').value = '';
+        document.getElementById('recv-date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('recv-good').checked = false;
+        document.getElementById('recv-note').value = '';
+        document.getElementById('recv-err').innerText = '';
+        document.getElementById('recv-modal').style.display = 'flex';
+    }
+    function closeReceive() {
+        recvId = null;
+        const m = document.getElementById('recv-modal');
+        if (m) m.style.display = 'none';
+    }
+    async function confirmReceive() {
+        const idx = records.shortages.findIndex(x => x.id === recvId);
+        if (idx === -1) { closeReceive(); return; }
+        const item = records.shortages[idx];
+        const qty = parseFloat(document.getElementById('recv-qty').value);
+        const date = document.getElementById('recv-date').value;
+        const good = document.getElementById('recv-good').checked;
+        const err = document.getElementById('recv-err');
+        if (!(qty > 0)) { err.innerText = 'أدخل الكمية الفعلية المشتراة (أكبر من صفر).'; return; }
+        if (!date) { err.innerText = 'أدخل تاريخ الوصول.'; return; }
+        if (!good && !confirm('لم تُحدد أن الخامة جيدة وصالحة للإنتاج.\nسيتم تسجيلها «مرفوضة» وتنتقل إلى تقرير المرتجعات للمورد.\n\nهل تريد المتابعة؟')) return;
 
-        const today = new Date().toISOString().split('T')[0];
-        const pDate = prompt("تم شراء هذه الخامة! أدخل تاريخ الشراء (سنة-شهر-يوم):", today);
+        item.actualQty = qty;
+        item.unit = shapeUnit(item.shape);
+        item.arrivalDate = date;
+        item.purchaseDate = date;
+        item.accepted = good;
+        item.receivedBy = session.email || '';
+        item.receivedAt = new Date().toISOString();
+        item.purchasedBy = session.email || '';
+        item.purchasedAt = item.receivedAt;
+        const note = document.getElementById('recv-note').value.trim();
+        if (note) item.receiveNote = note; else delete item.receiveNote;
 
-        if (pDate !== null && pDate.trim() !== "") {
-            const item = records.shortages[itemIndex];
-            item.purchaseDate = pDate.trim();
-            item.purchasedBy = session.email || '';
-            item.purchasedAt = new Date().toISOString();
-
-            records.purchases.unshift(item);
-            records.shortages.splice(itemIndex, 1);
-            queueOp(`shortages/${item.id}`, null);
-            queueOp(`purchases/${item.id}`, sanitizeRecord(item));
-            queueLog('purchase', `تم الشراء: ${item.shape} - ${item.material} | ${item.dimensions} | العدد ${item.qty}`);
-
-            renderRecords();
-            await saveAndSyncAll(false);
-            alert("تم نقل الصنف إلى قائمة المشتريات بنجاح!");
-        } else {
-            renderRecords();
-        }
+        records.purchases.unshift(item);
+        records.shortages.splice(idx, 1);
+        queueOp(`shortages/${item.id}`, null);
+        queueOp(`purchases/${item.id}`, sanitizeRecord(item));
+        queueLog(good ? 'purchase' : 'reject', `${good ? 'تم الاستلام (مقبول)' : 'مرفوض — مرتجع للمورد'}: ${item.shape} - ${item.material} | ${item.dimensions} | ${qty} ${unitLabel(item.unit)}`);
+        closeReceive();
+        renderRecords();
+        await saveAndSyncAll(false);
+        alert(good ? 'تم نقل الصنف إلى المشتريات.' : 'تم تسجيل الصنف كمرفوض ونقله إلى المرتجعات للمورد.');
     }
 
     // ============================================================
     //  البحث والتصفية
     // ============================================================
-    const searchState = { shortages: { q: '', fam: 'all' }, purchases: { q: '', fam: 'all' } };
+    const searchState = { shortages: { q: '', fam: 'all' }, purchases: { q: '', fam: 'all' }, returns: { q: '', fam: 'all' } };
 
     const FAMILY_META = {
         iron:      { label: 'حديد',     color: '#4b5663' },
@@ -2156,7 +2332,7 @@
         const dl = Array.isArray(it.dimensionsList) ? it.dimensionsList.map(d => `${d.name} ${d.value} ${d.unit}`).join(' ') : '';
         return normalizeAr([
             it.shape, it.material, it.dimensions, dl, it.qty, it.weight, it.date, it.purchaseDate,
-            displayName(it.createdBy), displayName(it.purchasedBy),
+            displayName(it.createdBy), displayName(it.purchasedBy), displayName(it.receivedBy), it.actualQty, it.arrivalDate, it.receiveNote,
             FAMILY_META[materialFamily(it.material)].label
         ].join(' '));
     }
@@ -2178,7 +2354,7 @@
         const t = tab || currentTab;
         const st = searchState[t];
         if (!st) return [];
-        const base = filterByText(records[t] || [], t);
+        const base = filterByText(tabList(t), t);
         return st.fam === 'all' ? base : base.filter(it => materialFamily(it.material) === st.fam);
     }
 
@@ -2217,7 +2393,7 @@
         const listContainer = document.getElementById('records-list');
         const st = searchState[tab];
         if (!listContainer || !st) return;
-        const all = records[tab] || [];
+        const all = tabList(tab);
 
         const searchEl = document.getElementById('records-search');
         if (searchEl && searchEl.value !== st.q) searchEl.value = st.q;
@@ -2253,7 +2429,9 @@
         }
 
         if (all.length === 0) {
-            const emptyMsg = tab === 'purchases'
+            const emptyMsg = tab === 'returns'
+                ? 'لا توجد مرتجعات للمورد. تظهر هنا الخامات المستلمة التي لم تُعتمد كجيدة للإنتاج.'
+                : tab === 'purchases'
                 ? 'لا توجد مشتريات بعد. سجّل الصنف في «النواقص» ثم اضغط «تم الشراء» لنقله هنا.'
                 : 'لا توجد أصناف في النواقص حتى الآن. أضف أول صنف من النموذج أعلاه.';
             listContainer.innerHTML = `<div class="empty">${emptyMsg}</div>`;
@@ -2265,47 +2443,101 @@
             return;
         }
 
-        listContainer.innerHTML = list.map(item => {
+        const cardHtml = (item) => {
             const fam = FAMILY_META[materialFamily(item.material)];
             const cells = specCellsFor(item).map(c =>
                 `<div class="spec-cell"><span class="spec-k">${escapeHtml(c.k || 'المقاس')}</span><span class="spec-v">${escapeHtml(c.v)}${c.u ? `<i>${escapeHtml(c.u)}</i>` : ''}</span></div>`
             ).join('');
             const weightCell = `<div class="spec-cell spec-w"><span class="spec-k">الوزن التقريبي</span><span class="spec-v">${escapeHtml(item.weight || '0.00')}<i>كجم</i></span></div>`;
+            const actualCell = (tab !== 'shortages' && item.actualQty !== undefined)
+                ? `<div class="spec-cell spec-w"><span class="spec-k">الكمية الفعلية</span><span class="spec-v">${escapeHtml(item.actualQty)}<i>${unitLabel(item.unit || shapeUnit(item.shape))}</i></span></div>` : '';
 
-            const meta = tab === 'shortages'
-                ? `<span>تاريخ النقص <b class="num">${escapeHtml(item.date)}</b></span><span>سُجّل بواسطة <b>${escapeHtml(displayName(item.createdBy))}</b></span>`
-                : `<span>تاريخ الشراء <b class="num">${escapeHtml(item.purchaseDate || item.date)}</b></span>`
-                  + (item.purchaseDate && item.purchaseDate !== item.date ? `<span>طُلب في <b class="num">${escapeHtml(item.date)}</b></span>` : '')
+            let meta;
+            if (tab === 'shortages') {
+                meta = `<span>تاريخ النقص <b class="num">${escapeHtml(item.date)}</b></span><span>سُجّل بواسطة <b>${escapeHtml(displayName(item.createdBy))}</b></span>`;
+            } else {
+                meta = `<span>تاريخ الوصول <b class="num">${escapeHtml(item.arrivalDate || item.purchaseDate || item.date)}</b></span>`
+                  + `<span>طُلب في <b class="num">${escapeHtml(item.date)}</b></span>`
+                  + `<span>الكمية المطلوبة <b class="num">${escapeHtml(item.qty)}</b></span>`
                   + `<span>سُجّل بواسطة <b>${escapeHtml(displayName(item.createdBy))}</b></span>`
-                  + (item.purchasedBy ? `<span>تم الشراء بواسطة <b>${escapeHtml(displayName(item.purchasedBy))}</b></span>` : '');
-
+                  + ((item.receivedBy || item.purchasedBy) ? `<span>استلمها <b>${escapeHtml(displayName(item.receivedBy || item.purchasedBy))}</b></span>` : '')
+                  + (item.receiveNote ? `<span>ملاحظة <b>${escapeHtml(item.receiveNote)}</b></span>` : '');
+            }
+            const stars = tab === 'shortages'
+                ? `<div class="rec-meta" style="margin-top:6px;align-items:center;">${starsHtml(item.stars || 0, item.id)}<span class="stars-lbl">${item.stars ? 'أهمية ' + Number(item.stars) + '/5' : 'بدون تقييم — اضغط لتحديد الأهمية'}</span></div>`
+                : (item.stars ? `<div class="rec-meta" style="margin-top:6px;align-items:center;">${starsHtml(item.stars, 0)}</div>` : '');
+            const badge = tab === 'returns' ? '<span class="badge-rej">مرفوض — يرجع للمورد</span>'
+                : (tab === 'purchases' && item.accepted === true ? '<span class="badge-ok">مقبول ✓</span>' : '');
             const buyBtn = tab === 'shortages'
-                ? `<button type="button" class="btn-buy" onclick="moveToPurchases(${Number(item.id)})">تم الشراء</button>` : '';
+                ? `<button type="button" class="btn-buy" onclick="moveToPurchases(${Number(item.id)})">تم الشراء / الاستلام</button>` : '';
 
             return `
-                <article class="rec ${tab === 'purchases' ? 'purchased' : ''}" style="--fam:${fam.color}">
+                <article class="rec ${tab === 'shortages' ? '' : 'purchased'}" style="--fam:${fam.color}">
                     <div class="rec-top">
-                        <div class="rec-title"><span class="rec-shape">${escapeHtml(item.shape)}</span><span class="rec-mat">${escapeHtml(item.material)}</span></div>
+                        <div class="rec-title"><span class="rec-shape">${escapeHtml(item.shape)}</span><span class="rec-mat">${escapeHtml(item.material)}</span>${badge}</div>
                         <span class="rec-qty">× ${escapeHtml(item.qty)}</span>
                     </div>
-                    <div class="spec">${cells}${weightCell}</div>
+                    <div class="spec">${cells}${weightCell}${actualCell}</div>
+                    ${stars}
                     <div class="rec-meta">${meta}</div>
                     <div class="rec-actions">
                         ${buyBtn}
                         <button type="button" class="btn btn-danger" onclick="deleteRecord(${Number(item.id)})">حذف</button>
                     </div>
                 </article>`;
+        };
+
+        // تجميع حسب نوع الخامة (مثل الـ Pivot): العائلة ثم الخامة
+        const groups = {};
+        list.forEach(it => { (groups[it.material] = groups[it.material] || []).push(it); });
+        const matNames = Object.keys(groups).sort((x, y) => {
+            const fx = FAMILY_ORDER.indexOf(materialFamily(x)), fy = FAMILY_ORDER.indexOf(materialFamily(y));
+            return fx !== fy ? fx - fy : x.localeCompare(y, 'ar');
+        });
+        const cmp = tab === 'shortages'
+            ? (p, q) => (q.stars || 0) - (p.stars || 0) || String(p.shape).localeCompare(String(q.shape), 'ar') || (p.id - q.id)
+            : (p, q) => String(p.shape).localeCompare(String(q.shape), 'ar') || String(q.arrivalDate || q.purchaseDate || '').localeCompare(String(p.arrivalDate || p.purchaseDate || ''));
+        const forceOpen = !!st.q.trim();
+        listContainer.innerHTML = matNames.map(mat => {
+            const items = groups[mat].slice().sort(cmp);
+            const fam = FAMILY_META[materialFamily(mat)];
+            const w = items.reduce((a, it) => a + (parseFloat(it.weight) || 0), 0);
+            let sums = `<span>${items.length} صنف</span><span>${w.toFixed(2)} كجم</span>`;
+            if (tab !== 'shortages') {
+                const byU = { m: 0, pc: 0 };
+                items.forEach(it => { if (it.actualQty !== undefined) byU[it.unit || shapeUnit(it.shape)] += Number(it.actualQty) || 0; });
+                if (byU.m) sums += `<span>${Number(byU.m.toFixed(2))} متر</span>`;
+                if (byU.pc) sums += `<span>${Number(byU.pc.toFixed(2))} قطعة</span>`;
+            } else {
+                const mx = Math.max.apply(null, items.map(it => it.stars || 0));
+                if (mx > 0) sums += `<span>أعلى أهمية ★${mx}</span>`;
+            }
+            const key = tab + '|' + mat;
+            const closed = !forceOpen && collapsedGroups[key];
+            return `<section class="grp ${closed ? 'closed' : ''}" style="--fam:${fam.color}">
+                <button type="button" class="grp-head" onclick="toggleGroup(decodeURIComponent('${encodeURIComponent(key)}'))">
+                    <span class="g-arrow">▾</span><span class="g-name">${escapeHtml(mat)}</span><span class="g-sum">${sums}</span>
+                </button>
+                <div class="grp-body">${items.map(cardHtml).join('')}</div>
+            </section>`;
         }).join('');
     }
 
+    const collapsedGroups = {};
+    function toggleGroup(key) {
+        collapsedGroups[key] = !collapsedGroups[key];
+        renderRecords();
+    }
+
     async function deleteRecord(id) {
-        const list = records[currentTab] || [];
+        const col = tabCol(currentTab);
+        const list = records[col] || [];
         const item = list.find(x => x.id === id);
         if (!item) return;
         if (confirm(`هل أنت متأكد من حذف هذا البند؟\n${item.shape} - ${item.material}`)) {
-            records[currentTab] = list.filter(x => x.id !== id);
-            queueOp(`${currentTab}/${id}`, null);
-            queueLog(currentTab === 'purchases' ? 'delete_purchase' : 'delete_shortage',
+            records[col] = list.filter(x => x.id !== id);
+            queueOp(`${col}/${id}`, null);
+            queueLog(col === 'purchases' ? 'delete_purchase' : 'delete_shortage',
                 `حذف: ${item.shape} - ${item.material} | ${item.dimensions} | العدد ${item.qty}`);
             renderRecords();
             await saveAndSyncAll(false);
@@ -2344,7 +2576,7 @@
                     <div class="admin-row">
                         <div class="admin-row-info">
                             <strong>${escapeHtml(shapeName)}</strong><br>
-                            <span style="color:#64748b; font-size:0.8rem;">الأبعاد: ${escapeHtml(dimsText)}</span>
+                            <span style="color:#64748b; font-size:0.8rem;">الأبعاد: ${escapeHtml(dimsText)} — وحدة الشراء: <b>${unitLabel(shapeUnit(shapeName))}</b></span>
                         </div>
                         <div class="admin-row-actions">
                             <button class="btn btn-edit" onclick="startEditShape(decodeURIComponent('${encodedShape}'))">تعديل</button>
@@ -2499,9 +2731,12 @@
         }
 
         const beforeShapes = Object.assign({}, shapes);
+        const beforeUnits = Object.assign({}, shapeUnits);
         shapes[shapeName] = dimsArray;
+        shapeUnits[shapeName] = document.getElementById('new-shape-unit').value === 'm' ? 'm' : 'pc';
         queueMapDiff('shapes', beforeShapes, shapes);
-        queueLog('shape_add', `إضافة شكل: ${shapeName} (${dimsArray.join(' / ')})`);
+        queueMapDiff('shapeUnits', beforeUnits, shapeUnits);
+        queueLog('shape_add', `إضافة شكل: ${shapeName} (${dimsArray.join(' / ')}) — وحدة الشراء: ${unitLabel(shapeUnits[shapeName])}`);
         await saveAndSyncAll(false);
         populateDropdowns();
         renderDimensionInputs();
@@ -2517,6 +2752,7 @@
         document.getElementById('edit-shape-original-name').value = shapeName;
         document.getElementById('edit-shape-name').value = shapeName;
         document.getElementById('edit-shape-dims').value = (shapes[shapeName] || []).join(', ');
+        document.getElementById('edit-shape-unit').value = shapeUnit(shapeName);
         const panel = document.getElementById('edit-shape-panel');
         panel.style.display = 'block';
         panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2550,6 +2786,10 @@
         }
 
         const beforeShapes = Object.assign({}, shapes);
+        const beforeUnits = Object.assign({}, shapeUnits);
+        const newUnit = document.getElementById('edit-shape-unit').value === 'm' ? 'm' : 'pc';
+        delete shapeUnits[oldName];
+        shapeUnits[newName] = newUnit;
         const updatedShapes = {};
         Object.keys(shapes).forEach(key => {
             if (key === oldName) {
@@ -2560,6 +2800,7 @@
         });
         shapes = updatedShapes;
         queueMapDiff('shapes', beforeShapes, shapes);
+        queueMapDiff('shapeUnits', beforeUnits, shapeUnits);
 
         if (newName !== oldName) {
             ['shortages', 'purchases'].forEach(col => {
@@ -2594,8 +2835,11 @@
         }
 
         const beforeShapes = Object.assign({}, shapes);
+        const beforeUnits = Object.assign({}, shapeUnits);
         delete shapes[shapeName];
+        delete shapeUnits[shapeName];
         queueMapDiff('shapes', beforeShapes, shapes);
+        queueMapDiff('shapeUnits', beforeUnits, shapeUnits);
         queueLog('shape_delete', `حذف شكل: ${shapeName}`);
         if (document.getElementById('edit-shape-original-name').value === shapeName) {
             cancelEditShape();
@@ -2626,6 +2870,7 @@
             exportedAt: new Date().toISOString(),
             shapes: shapes,
             materials: materials,
+            shapeUnits: shapeUnits,
             records: records
         };
         const jsonText = JSON.stringify(backupPayload, null, 2);
@@ -2670,6 +2915,7 @@
 
                 const beforeShapes = Object.assign({}, shapes);
                 const beforeMats = Object.assign({}, materials);
+                const beforeUnits = Object.assign({}, shapeUnits);
                 const beforeIds = {
                     shortages: records.shortages.map(r => r.id),
                     purchases: records.purchases.map(r => r.id)
@@ -2677,6 +2923,8 @@
 
                 shapes = parsed.shapes;
                 materials = parsed.materials;
+                shapeUnits = {};
+                if (parsed.shapeUnits && typeof parsed.shapeUnits === 'object') Object.keys(parsed.shapeUnits).forEach(k => { const v = parsed.shapeUnits[k]; if (v === 'm' || v === 'pc') shapeUnits[k] = v; });
                 const normList = (arr) => arr.filter(x => x && typeof x === 'object').map(sanitizeRecord);
                 records = {
                     shortages: normList(parsed.records.shortages),
@@ -2685,6 +2933,7 @@
 
                 queueMapDiff('shapes', beforeShapes, shapes);
                 queueMapDiff('materials', beforeMats, materials);
+                queueMapDiff('shapeUnits', beforeUnits, shapeUnits);
                 ['shortages', 'purchases'].forEach(col => {
                     const keep = new Set(records[col].map(r => String(r.id)));
                     beforeIds[col].forEach(id => { if (!keep.has(String(id))) queueOp(`${col}/${id}`, null); });
@@ -2712,7 +2961,7 @@
     }
 
     function exportToExcel() {
-        if ((records[currentTab] || []).length === 0) {
+        if (tabList(currentTab).length === 0) {
             alert("القائمة فارغة، لا يوجد شيء لتصديره.");
             return;
         }
@@ -2724,18 +2973,18 @@
 
         let csvContent = "﻿";
         if (currentTab === 'shortages') {
-            csvContent += "تاريخ النقص,الشكل الهندسي,الأبعاد والوحدات,نوع الخامة,الكمية,الوزن التقريبي (كجم),سُجّل بواسطة\n";
+            csvContent += "نوع الخامة,الأهمية (من 5),تاريخ النقص,الشكل الهندسي,الأبعاد والوحدات,الكمية,الوزن التقريبي (كجم),سُجّل بواسطة\n";
             currentList.forEach(item => {
-                csvContent += [item.date, item.shape, item.dimensions, item.material, item.qty, item.weight || 0, displayName(item.createdBy)].map(csvCell).join(',') + "\n";
+                csvContent += [item.material, item.stars || '', item.date, item.shape, item.dimensions, item.qty, item.weight || 0, displayName(item.createdBy)].map(csvCell).join(',') + "\n";
             });
         } else {
-            csvContent += "تاريخ الشراء,تاريخ الطلب,الشكل الهندسي,الأبعاد والوحدات,نوع الخامة,الكمية,الوزن التقريبي (كجم),سُجّل بواسطة,تم الشراء بواسطة\n";
+            csvContent += "نوع الخامة,الشكل الهندسي,الأبعاد والوحدات,الكمية المطلوبة,الكمية الفعلية,وحدة الشراء,تاريخ الوصول,تاريخ الطلب,الحالة,ملاحظات,الوزن التقريبي (كجم),سُجّل بواسطة,استلمها\n";
             currentList.forEach(item => {
-                csvContent += [item.purchaseDate || item.date, item.date, item.shape, item.dimensions, item.material, item.qty, item.weight || 0, displayName(item.createdBy), displayName(item.purchasedBy)].map(csvCell).join(',') + "\n";
+                csvContent += [item.material, item.shape, item.dimensions, item.qty, item.actualQty === undefined ? '' : item.actualQty, item.actualQty === undefined ? '' : unitLabel(item.unit || shapeUnit(item.shape)), item.arrivalDate || item.purchaseDate || item.date, item.date, item.accepted === false ? 'مرفوض - مرتجع للمورد' : (item.accepted === true ? 'مقبول' : 'قبل التحديث'), item.receiveNote || '', item.weight || 0, displayName(item.createdBy), displayName(item.receivedBy || item.purchasedBy)].map(csvCell).join(',') + "\n";
             });
         }
 
-        const fileName = currentTab === 'shortages' ? 'نواقص_سوبرباك.csv' : 'مشتريات_سوبرباك.csv';
+        const fileName = currentTab === 'shortages' ? 'نواقص_سوبرباك.csv' : (currentTab === 'returns' ? 'مرتجعات_للمورد_سوبرباك.csv' : 'مشتريات_سوبرباك.csv');
         downloadFileContent(csvContent, 'text/csv;charset=utf-8;', fileName);
     }
 </script>
