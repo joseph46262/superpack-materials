@@ -519,6 +519,17 @@
             * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
             @page { size:A4 landscape; margin:10mm; }
         }
+        .sup-card { border:1px solid #d5dde5; border-inline-start:6px solid #3d6b2e; border-radius:8px; background:#fff; margin-top:10px; padding:10px 12px; }
+        .sup-card.off { border-inline-start-color:#b3362a; opacity:.85; }
+        .sup-card.star { border-inline-start-color:#e8a317; }
+        .sup-name { font-weight:800; font-size:1.05rem; }
+        .sup-sym { display:inline-block; min-width:24px; text-align:center; border-radius:4px; padding:0 6px; font-weight:800; }
+        .sup-sym.ok { background:#e3f4ea; color:#176a3a; } .sup-sym.no { background:#fde8e6; color:#a32a1f; } .sup-sym.star { background:#fff3d6; color:#9a6700; }
+        .sup-lines { display:flex; flex-wrap:wrap; gap:3px 16px; font-size:.82rem; margin-top:6px; color:var(--steel-500); }
+        .sup-lines b { color:var(--steel-700); }
+        .sup-lines a { color:var(--primary); font-weight:700; }
+        .sup-row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+        textarea.lst { width:100%; min-height:130px; font:inherit; padding:8px; border:1px solid #c9d3dc; border-radius:6px; }
     </style>
 </head>
 <body>
@@ -575,6 +586,7 @@
                 <li><button type="button" class="tree-item active" id="tab-shortages" onclick="switchTab('shortages')"><span class="ti-ico">📋</span><span class="ti-text">النواقص (المطلوب)</span></button></li>
                 <li><button type="button" class="tree-item" id="tab-purchases" onclick="switchTab('purchases')"><span class="ti-ico">🛒</span><span class="ti-text">المشتريات (المستلم)</span></button></li>
                 <li id="li-accounts" style="display:none"><button type="button" class="tree-item" id="tab-accounts" onclick="switchTab('accounts')"><span class="ti-ico">💰</span><span class="ti-text">الحسابات (أسعار المشتريات)</span></button></li>
+                <li id="li-suppliers" style="display:none"><a class="tree-item" href="../Sourcedata/" target="_blank" rel="noopener" style="display:flex;width:100%;text-decoration:none;"><span class="ti-ico">🏭</span><span class="ti-text">إدارة الموردين ↗</span></a></li>
                 <li class="tree-group" id="li-reports" style="display:none">
                     <button type="button" class="tree-item tree-parent" id="tab-reports" onclick="onReportsParentClick()"><span class="ti-ico">📊</span><span class="ti-text">التقارير</span><span class="tree-arrow">▾</span></button>
                     <ul class="tree-children">
@@ -806,7 +818,7 @@
     <div class="recv-box">
         <h3>تسعير عملية شراء</h3>
         <div class="recv-sub" id="acc-sub"></div>
-        <div class="form-group"><label>المورد (مطلوب):</label><input type="text" id="acc-supplier" required list="acc-suppliers" maxlength="100"><datalist id="acc-suppliers"></datalist></div>
+        <div class="form-group"><label>المورد (مطلوب):</label><div class="ex-row"><select id="acc-supplier"></select><button type="button" class="btn btn-ghost" onclick="refreshAccSuppliers()" title="تحديث القائمة">↻</button><a class="btn btn-ghost" href="../Sourcedata/" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap;">+ مورد جديد ↗</a></div></div>
         <div class="form-group"><label>رقم الفاتورة (مطلوب):</label><input type="text" id="acc-invoice" required maxlength="60"></div>
         <div class="form-group"><label>تحديد نوع السعر (مطلوب):</label>
             <select id="acc-basis" onchange="accAutoQty(true)"><option value="">— اختر كيلو / متر / قطعة —</option><option value="kg">كيلو</option><option value="m">متر</option><option value="pc">قطعة</option></select></div>
@@ -867,6 +879,7 @@
         </div>
     </div>
 </div>
+
 <div id="recv-modal" class="recv-overlay" onclick="if(event.target===this)closeReceive()">
     <div class="recv-box">
         <h3>استلام الخامة</h3>
@@ -903,6 +916,8 @@
     // مفتاح Firebase (ليس سراً — الحماية الحقيقية في قواعد قاعدة البيانات + تسجيل الدخول)
     const FIREBASE_API_KEY = "AIzaSyBc52Emh5Ckz52a3bn_UR7gzm90zRBDNSE";
     const FIREBASE_DB_URL = "https://superpack-material-warehouse-default-rtdb.firebaseio.com";
+    const APP_MODE = 'materials';
+    const SHARED_ROOT = 'superpack_shared';
     const DB_ROOT = "superpack_v2";                 // القاعدة الجديدة (كل سجل بمفتاح خاص)
     const LEGACY_ROOT = "superpack_warehouse_v1";   // القاعدة القديمة (تُقرأ مرة واحدة للنقل فقط)
 
@@ -1353,6 +1368,7 @@
     }
 
     function countsText() {
+        if (APP_MODE === 'sourcedata') return `الموردين: ${Object.keys(suppliers).length}`;
         return `نواقص: ${records.shortages.length} | مشتريات: ${records.purchases.length}`;
     }
 
@@ -1521,6 +1537,8 @@
             localStorage.setItem(STORAGE_KEYS.shapeUnits, JSON.stringify(shapeUnits));
             localStorage.setItem('ws_accounts_v1', JSON.stringify(accounts));
             localStorage.setItem('ws_invoices_v1', JSON.stringify(invoices));
+            localStorage.setItem('ws_suppliers_v1', JSON.stringify(suppliers));
+            localStorage.setItem('ws_supplier_lists_v1', JSON.stringify(supplierLists));
             localStorage.setItem(STORAGE_KEYS.lastLocalSyncTs, String(lastLocalEditTime));
         } catch (e) {
             console.warn("LocalStorage error:", e);
@@ -1568,11 +1586,34 @@
     // ============================================================
     let isFlushing = false;
 
+    function isSharedOp(op) { return String(op.path).indexOf('@shared/') === 0; }
+    async function sendBatch(batch) {
+        const main = batch.filter(o => !isSharedOp(o)), shared = batch.filter(isSharedOp);
+        let last = { ok: true, status: 200 };
+        if (main.length) {
+            const body = {};
+            main.forEach(op => { body[op.path] = op.data; });
+            body['meta/updatedAtMs'] = { '.sv': 'timestamp' };
+            const r = await dbRequest('PATCH', '', body, { query: { print: 'silent' } });
+            if (!r.ok) return r;
+            last = r;
+        }
+        if (shared.length) {
+            const body = {};
+            shared.forEach(op => { body[op.path.slice(8)] = op.data; });
+            body['meta/updatedAtMs'] = { '.sv': 'timestamp' };
+            const r = await dbRequest('PATCH', '', body, { query: { print: 'silent' }, root: SHARED_ROOT });
+            if (!r.ok) return r;
+            last = r;
+        }
+        return last;
+    }
     async function isolateBadOps(batch) {
         let dropped = 0;
         const failed = safeJsonParse(localStorage.getItem(FAILED_KEY), []);
         for (const op of batch) {
-            const res = await dbRequest('PATCH', '', { [op.path]: op.data }, { query: { print: 'silent' } });
+            const sh = isSharedOp(op);
+            const res = await dbRequest('PATCH', '', { [sh ? op.path.slice(8) : op.path]: op.data }, { query: { print: 'silent' }, root: sh ? SHARED_ROOT : undefined });
             if (res.ok) {
                 outbox = outbox.filter(o => o !== op);
             } else if (res.status === 400) {
@@ -1607,10 +1648,7 @@
         let ok = false;
         let droppedBad = 0;
         try {
-            const body = {};
-            batch.forEach(op => { body[op.path] = op.data; });
-            body['meta/updatedAtMs'] = { '.sv': 'timestamp' };
-            const res = await dbRequest('PATCH', '', body, { query: { print: 'silent' } });
+            const res = await sendBatch(batch);
             if (res.ok) {
                 const sent = new Set(batch);
                 outbox = outbox.filter(op => !sent.has(op));
@@ -1833,7 +1871,23 @@
         if (currentTab === 'admin') renderAdminLists();
     }
 
+    async function pullSourcedataOnly(force) {
+        if (isPulling || isFlushing || !session.refreshToken) return;
+        isPulling = true;
+        try {
+            const ok = await pullShared(force);
+            setSyncStatus(ok ? `✅ محدّث ${nowTimeText()} (${countsText()})` : `⚠️ تعذر التحديث من السيرفر — المعروض بيانات الجهاز (${countsText()})`, !ok);
+            updateSyncUI();
+        } catch (e) {
+            if (e instanceof AuthError) forceRelogin('انتهت الجلسة. سجّل الدخول من جديد.');
+            else setSyncStatus('⚠️ تعذر التحديث من السيرفر', true);
+        } finally {
+            isPulling = false;
+        }
+        if (outbox.length > 0) flushOutbox({});
+    }
     async function pullFromCloud(force = false) {
+        if (APP_MODE === 'sourcedata') return pullSourcedataOnly(force);
         if (isPulling || isFlushing || !session.refreshToken) return;
         isPulling = true;
         try {
@@ -1842,6 +1896,7 @@
                 if (!r.ok) throw new HttpError(r.status);
                 return (await readJson(r)) || {};
             };
+            await pullShared(force);
             let meta = await fetchMeta();
             if (!meta.initialized) {
                 const done = await bootstrapCloud();
@@ -1978,7 +2033,17 @@
         loadCloudDataOnStartup();
     }
 
+    function sdSetup() {
+        ['tab-shortages', 'tab-purchases', 'tab-returns', 'li-accounts', 'li-reports', 'tree-settings'].forEach(id => {
+            const el = document.getElementById(id);
+            const li = el && (el.tagName === 'LI' ? el : (el.closest ? el.closest('li') : null));
+            if (li && li.parentNode) li.parentNode.removeChild(li);
+        });
+        applyAccountsVisibility();
+        switchTab('suppliers');
+    }
     function initAppUI() {
+        if (APP_MODE === 'sourcedata') { try { sdSetup(); } catch (e) { console.error(e); } return; }
         renderFormStars();
         try {
             const dateEl = document.getElementById('item-date');
@@ -2324,11 +2389,21 @@
         if (accSec) accSec.style.display = 'none';
         const repSec = document.getElementById('reports-section');
         if (repSec) repSec.style.display = 'none';
+        const supSec = document.getElementById('suppliers-section');
+        if (supSec) supSec.style.display = 'none';
         if ((tab === 'accounts' || tab === 'reports') && !canReadAccounts()) tab = currentTab = 'shortages';
+        if (tab === 'suppliers' && !canReadSuppliers() && APP_MODE !== 'sourcedata') tab = currentTab = 'shortages';
 
         const _ct = document.querySelector('.container'); if (_ct && _ct.classList) _ct.classList.toggle('wide', tab === 'reports');
         const _rp = document.getElementById('tab-reports'); if (_rp) _rp.classList.toggle('active-parent', tab === 'reports');
-        if (tab === 'reports') {
+        if (tab === 'suppliers') {
+            const b = document.getElementById('tab-suppliers'); if (b) b.classList.add('active');
+            mainForm.style.display = 'none';
+            recordsSec.style.display = 'none';
+            adminSec.style.display = 'none';
+            supSec.style.display = 'block';
+            renderSuppliers();
+        } else if (tab === 'reports') {
             setReportsOpen(true);
             mainForm.style.display = 'none';
             recordsSec.style.display = 'none';
@@ -2495,6 +2570,274 @@
     }
 
 
+
+    // ============================================================
+    //  الموردين — قائمة مشتركة بين برنامج الخامات وبرنامج قطع الغيار
+    //  (تُخزن في superpack_shared/ وليس داخل بيانات الخامات)
+    // ============================================================
+    const SUPPLIER_WRITERS = ["superpackm92@gmail.com", "purchingorder@superpackegypt.com"];
+    function canReadSuppliers() { return isAdminUser() || SUPPLIER_WRITERS.includes(String(session.email || '').toLowerCase()); }
+    function canWriteSuppliers() { return canReadSuppliers(); }
+    function canAdminSuppliers() { return isAdminUser(); }
+
+    const DEFAULT_SUP_LISTS = {
+        places: ["السادس من اكتوبر", "القاهرة", "لحد المصنع", "العاشر من رمضان", "زبون", "دمياط", "out", "خارجى", "نت"],
+        itemTypes: ["كهرباء", "ميكانيكا", "تصنيع ورشة", "خامات", "خامات /ميكانيكا", "ميكانيكا/ورشة", "قطع غيار سيارات", "كمبيوتر", "اخرى", "ورش عمليات خارجية", "مواصلات", "سيارات و تفويل", "شركة الكهرباء"]
+    };
+    let suppliers = safeJsonParse(localStorage.getItem('ws_suppliers_v1'), null) || {};
+    let supplierLists = safeJsonParse(localStorage.getItem('ws_supplier_lists_v1'), null) || {};
+    if (typeof suppliers !== 'object' || Array.isArray(suppliers)) suppliers = {};
+    if (typeof supplierLists !== 'object' || Array.isArray(supplierLists)) supplierLists = {};
+    let lastSeenSharedStamp = null;
+    const supState = { q: '', place: '', type: '' };
+    const SUP_FIELDS = ['place', 'address', 'phone', 'phone2', 'itemType', 'description', 'dealing', 'notes', 'tax', 'accountStatus', 'checkName', 'mapUrl'];
+
+    function supList(kind) {
+        const v = toArray(supplierLists[kind]).map(x => String(x || '').trim()).filter(Boolean);
+        return v.length ? v : DEFAULT_SUP_LISTS[kind].slice();
+    }
+    function sanitizeSupplier(v) {
+        v = v || {};
+        const tax = Number(v.tax);
+        const out = {
+            name: String(v.name || '').trim().slice(0, 100),
+            place: String(v.place || '').slice(0, 60),
+            address: String(v.address || '').slice(0, 300),
+            phone: String(v.phone || '').slice(0, 40),
+            phone2: String(v.phone2 || '').slice(0, 40),
+            itemType: String(v.itemType || '').slice(0, 60),
+            description: String(v.description || '').slice(0, 300),
+            dealing: (v.dealing === 'no' || v.dealing === 'star') ? v.dealing : 'ok',
+            notes: String(v.notes || '').slice(0, 300),
+            tax: isFinite(tax) && tax > 0 ? tax : 0,
+            accountStatus: (v.accountStatus === 'آجل' || v.accountStatus === 'خالص') ? v.accountStatus : '',
+            checkName: String(v.checkName || '').slice(0, 120),
+            mapUrl: String(v.mapUrl || '').slice(0, 500)
+        };
+        ['createdBy', 'createdAt', 'updatedBy', 'updatedAt'].forEach(k => { if (v[k]) out[k] = String(v[k]); });
+        return out;
+    }
+    function supName(a) {
+        if (a && a.supplierId && suppliers[a.supplierId]) return suppliers[a.supplierId].name;
+        return (a && a.supplier) || '';
+    }
+    function supRef(a) { return a && a.supplierId ? 's' + a.supplierId : ((a && a.supplier) || ''); }
+    function supplierByNormName(n) {
+        const t = normalizeAr(n);
+        return Object.keys(suppliers).find(id => normalizeAr(suppliers[id].name) === t) || null;
+    }
+    function mapHref(v) {
+        v = String(v || '').trim();
+        if (!v) return '';
+        if (/^https?:\/\//i.test(v)) return v;
+        if (/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(v)) return 'https://www.google.com/maps?q=' + encodeURIComponent(v.replace(/\s+/g, ''));
+        return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v);
+    }
+    function applyPathOp(root, parts, data) {
+        let cur = root;
+        for (let i = 0; i < parts.length - 1; i++) {
+            if (typeof cur[parts[i]] !== 'object' || cur[parts[i]] === null) cur[parts[i]] = {};
+            cur = cur[parts[i]];
+        }
+        if (data === null) delete cur[parts[parts.length - 1]]; else cur[parts[parts.length - 1]] = data;
+    }
+    async function pullShared(force) {
+        if (!canReadSuppliers()) { if (Object.keys(suppliers).length) { suppliers = {}; saveLocalOnly(); } return true; }
+        const pending = outbox.some(isSharedOp);
+        try {
+            const rm = await dbRequest('GET', 'meta', undefined, { root: SHARED_ROOT });
+            if (!rm.ok) return false;
+            const meta = (await readJson(rm)) || {};
+            const stamp = String(meta.updatedAtMs || '');
+            if (!force && !pending && stamp === lastSeenSharedStamp) return true;
+            const [rs, rl] = await Promise.all([dbRequest('GET', 'suppliers', undefined, { root: SHARED_ROOT }), dbRequest('GET', 'supplierLists', undefined, { root: SHARED_ROOT })]);
+            if (!rs.ok || !rl.ok) return false;
+            const data = { suppliers: (await readJson(rs)) || {}, supplierLists: (await readJson(rl)) || {} };
+            outbox.filter(isSharedOp).forEach(op => applyPathOp(data, op.path.slice(8).split('/'), op.data));
+            const ns = {};
+            Object.keys(data.suppliers).forEach(id => { const v = data.suppliers[id]; if (v && typeof v === 'object' && v.name) ns[id] = sanitizeSupplier(v); });
+            suppliers = ns;
+            supplierLists = data.supplierLists;
+            lastSeenSharedStamp = stamp;
+            saveLocalOnly();
+            if (currentTab === 'suppliers') renderSuppliers();
+            if (currentTab === 'accounts') renderAccounts();
+            if (currentTab === 'reports') renderReports();
+            return true;
+        } catch (e) {
+            if (e instanceof AuthError) throw e;
+            return false;
+        }
+    }
+
+    function fillSelect(el, items, selected, firstLabel) {
+        if (!el) return;
+        const list = items.slice();
+        if (selected && !list.includes(selected)) list.push(selected);
+        el.innerHTML = (firstLabel !== undefined ? `<option value="">${escapeHtml(firstLabel)}</option>` : '') + list.map(x => `<option value="${escapeHtml(x)}" ${x === selected ? 'selected' : ''}>${escapeHtml(x)}</option>`).join('');
+    }
+    function renderSuppliers() {
+        const box = document.getElementById('sup-list');
+        if (!box) return;
+        if (!canReadSuppliers()) { box.innerHTML = '<div class="empty">ليس لديك صلاحية عرض الموردين.</div>'; return; }
+        fillSelect(document.getElementById('sup-f-place'), supList('places'), supState.place, 'كل الأماكن');
+        fillSelect(document.getElementById('sup-f-type'), supList('itemTypes'), supState.type, 'كل الأنواع');
+        const tokens = normalizeAr(supState.q).split(' ').filter(Boolean);
+        const list = Object.keys(suppliers).map(id => Object.assign({ id }, suppliers[id])).filter(x => {
+            if (supState.place && x.place !== supState.place) return false;
+            if (supState.type && x.itemType !== supState.type) return false;
+            const hay = normalizeAr([x.name, x.place, x.address, x.phone, x.phone2, x.itemType, x.description, x.notes, x.checkName].join(' '));
+            return tokens.every(t => hay.includes(t));
+        }).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+        if (!Object.keys(suppliers).length) { box.innerHTML = '<div class="empty">لا يوجد موردين بعد. اضغط «+ مورد جديد».</div>'; return; }
+        if (!list.length) { box.innerHTML = '<div class="empty">لا توجد نتائج مطابقة.</div>'; return; }
+        const SYM = { ok: '✔', no: '✘', star: '*' };
+        box.innerHTML = list.map(x => {
+            const used = Object.values(accounts).filter(a => a.supplierId === x.id).length;
+            const tel = (n) => n ? `<a href="tel:${escapeHtml(String(n).replace(/[^0-9+]/g, ''))}">${escapeHtml(n)}</a>` : '';
+            const map = x.mapUrl ? `<a href="${escapeHtml(mapHref(x.mapUrl))}" target="_blank" rel="noopener">📍 الخريطة</a>` : '';
+            return `<article class="sup-card ${x.dealing === 'no' ? 'off' : x.dealing === 'star' ? 'star' : ''}">
+                <div class="rec-title"><span class="sup-sym ${x.dealing}">${SYM[x.dealing]}</span><span class="sup-name">${escapeHtml(x.name)}</span>${x.itemType ? `<span class="rec-mat">${escapeHtml(x.itemType)}</span>` : ''}${x.place ? `<span class="stars-lbl">${escapeHtml(x.place)}</span>` : ''}</div>
+                <div class="sup-lines">${tel(x.phone)}${tel(x.phone2)}${map}${x.address ? `<span>العنوان: <b>${escapeHtml(x.address)}</b></span>` : ''}</div>
+                <div class="sup-lines"><span>الموقف الضريبي: <b class="num">${x.tax || '—'}</b></span><span>الموقف الحسابي: <b>${escapeHtml(x.accountStatus || '—')}</b></span>${x.checkName ? `<span>اسم الشيك: <b>${escapeHtml(x.checkName)}</b></span>` : ''}${used ? `<span>مسعّر في <b class="num">${used}</b> عملية شراء</span>` : ''}</div>
+                ${x.description ? `<div class="sup-lines"><span>الوصف: <b>${escapeHtml(x.description)}</b></span></div>` : ''}${x.notes ? `<div class="sup-lines"><span>ملاحظات: <b>${escapeHtml(x.notes)}</b></span></div>` : ''}
+                <div class="rec-actions">${canWriteSuppliers() ? `<button type="button" class="btn btn-edit" onclick="openSupplierEdit('${x.id}')">تعديل</button>` : ''}${canAdminSuppliers() ? `<button type="button" class="btn btn-danger" onclick="deleteSupplier('${x.id}')">حذف</button>` : ''}</div>
+            </article>`;
+        }).join('');
+    }
+
+    let supEditId = null, supQuickFromPricing = false;
+    function openSupplierEdit(id, fromPricing) {
+        if (!canWriteSuppliers()) { alert('ليس لديك صلاحية إضافة أو تعديل الموردين.'); return; }
+        supEditId = id; supQuickFromPricing = !!fromPricing;
+        const x = id ? suppliers[id] : null;
+        if (id && !x) return;
+        document.getElementById('sup-title').innerText = x ? 'تعديل مورد' : 'مورد جديد';
+        const nm = document.getElementById('sup-name');
+        nm.value = x ? x.name : '';
+        nm.disabled = !!x && !canAdminSuppliers();
+        fillSelect(document.getElementById('sup-place'), supList('places'), x ? x.place : '', '— اختر —');
+        fillSelect(document.getElementById('sup-itype'), supList('itemTypes'), x ? x.itemType : '', '— اختر —');
+        const set = (i, v) => { document.getElementById(i).value = v === undefined || v === null ? '' : v; };
+        set('sup-address', x && x.address); set('sup-phone', x && x.phone); set('sup-phone2', x && x.phone2); set('sup-map', x && x.mapUrl);
+        set('sup-desc', x && x.description); set('sup-dealing', x ? x.dealing : 'ok'); set('sup-acc', x && x.accountStatus);
+        set('sup-tax', x && x.tax ? x.tax : ''); set('sup-check', x && x.checkName); set('sup-notes', x && x.notes);
+        document.getElementById('sup-err').innerText = '';
+        document.getElementById('sup-modal').style.display = 'flex';
+    }
+    function closeSupplierEdit() { supEditId = null; const m = document.getElementById('sup-modal'); if (m) m.style.display = 'none'; }
+    function supUseMyLocation() {
+        const err = document.getElementById('sup-err');
+        if (!navigator.geolocation) { err.innerText = 'المتصفح لا يدعم تحديد الموقع.'; return; }
+        err.innerText = 'جاري تحديد موقعك...';
+        navigator.geolocation.getCurrentPosition(pos => {
+            document.getElementById('sup-map').value = `https://www.google.com/maps?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;
+            err.innerText = '';
+        }, () => { err.innerText = 'تعذر تحديد الموقع. اسمح للمتصفح بالوصول للموقع أو الصق الرابط يدوياً.'; }, { enableHighAccuracy: true, timeout: 15000 });
+    }
+    function supOpenMapField() {
+        const h = mapHref(document.getElementById('sup-map').value);
+        if (h) window.open(h, '_blank', 'noopener');
+    }
+    async function saveSupplier() {
+        if (!canWriteSuppliers()) return;
+        const err = document.getElementById('sup-err');
+        const v = (i) => String(document.getElementById(i).value === undefined || document.getElementById(i).value === null ? '' : document.getElementById(i).value).trim();
+        const name = v('sup-name');
+        const tax = parseFloat(v('sup-tax'));
+        if (!name) { err.innerText = 'اسم المورد مطلوب.'; return; }
+        if (!(tax > 0)) { err.innerText = 'الموقف الضريبي مطلوب (مثل 1 أو 1.14).'; return; }
+        const dup = supplierByNormName(name);
+        if (dup && dup !== supEditId) { err.innerText = `يوجد مورد بنفس الاسم بالفعل: «${suppliers[dup].name}».`; return; }
+        const now = new Date().toISOString();
+        const vals = sanitizeSupplier({
+            name, place: v('sup-place'), address: v('sup-address'), phone: v('sup-phone'), phone2: v('sup-phone2'), itemType: v('sup-itype'),
+            description: v('sup-desc'), dealing: v('sup-dealing'), notes: v('sup-notes'), tax, accountStatus: v('sup-acc'), checkName: v('sup-check'), mapUrl: v('sup-map')
+        });
+        let id = supEditId;
+        if (!id) {
+            id = String(newId());
+            vals.createdBy = session.email || ''; vals.createdAt = now; vals.updatedBy = session.email || ''; vals.updatedAt = now;
+            suppliers[id] = vals;
+            queueOp(`@shared/suppliers/${id}`, vals);
+            queueLog('supplier_add', `إضافة مورد: ${name}`);
+        } else {
+            const old = suppliers[id];
+            const upd = Object.assign({}, old, vals, { createdBy: old.createdBy, createdAt: old.createdAt, updatedBy: session.email || '', updatedAt: now });
+            if (!canAdminSuppliers()) upd.name = old.name;
+            SUP_FIELDS.concat(['name']).forEach(f => {
+                if (f === 'name' && !canAdminSuppliers()) return;
+                if (JSON.stringify(old[f]) !== JSON.stringify(upd[f])) queueOp(`@shared/suppliers/${id}/${f}`, upd[f]);
+            });
+            queueOp(`@shared/suppliers/${id}/updatedBy`, upd.updatedBy);
+            queueOp(`@shared/suppliers/${id}/updatedAt`, upd.updatedAt);
+            suppliers[id] = upd;
+            queueLog('supplier_edit', `تعديل مورد: ${upd.name}${old.name !== upd.name ? ' (كان: ' + old.name + ')' : ''}`);
+        }
+        const fromPricing = supQuickFromPricing;
+        closeSupplierEdit();
+        renderSuppliers();
+        if (fromPricing) {
+            const sel = document.getElementById('acc-supplier');
+            if (sel) { fillAccSuppliers(id); }
+        }
+        await saveAndSyncAll(false);
+    }
+    async function deleteSupplier(id) {
+        if (!canAdminSuppliers()) { alert('حذف الموردين متاح للأدمن فقط.'); return; }
+        const x = suppliers[id];
+        if (!x) return;
+        if (Object.values(accounts).some(a => a.supplierId === id)) { alert('لا يمكن حذف مورد له مشتريات مسعّرة. غيّر «حالة التعامل» إلى ✘ بدلاً من الحذف.'); return; }
+        if (!confirm(`حذف المورد «${x.name}» من القائمة المشتركة (يظهر الحذف في برنامج قطع الغيار أيضاً)؟`)) return;
+        delete suppliers[id];
+        queueOp(`@shared/suppliers/${id}`, null);
+        queueLog('supplier_delete', `حذف مورد: ${x.name}`);
+        renderSuppliers();
+        await saveAndSyncAll(false);
+    }
+    function openListsEdit() {
+        if (!canAdminSuppliers()) return;
+        document.getElementById('lst-places').value = supList('places').join('\n');
+        document.getElementById('lst-types').value = supList('itemTypes').join('\n');
+        document.getElementById('lists-modal').style.display = 'flex';
+    }
+    function closeListsEdit() { const m = document.getElementById('lists-modal'); if (m) m.style.display = 'none'; }
+    async function saveLists() {
+        if (!canAdminSuppliers()) return;
+        const rd = (id) => Array.from(new Set(document.getElementById(id).value.split('\n').map(x => x.trim()).filter(Boolean)));
+        const places = rd('lst-places'), types = rd('lst-types');
+        if (!places.length || !types.length) { alert('يجب أن تحتوي كل قائمة على خيار واحد على الأقل.'); return; }
+        supplierLists = { places, itemTypes: types };
+        queueOp('@shared/supplierLists/places', places);
+        queueOp('@shared/supplierLists/itemTypes', types);
+        queueLog('supplier_lists', 'تعديل قوائم اختيارات الموردين');
+        closeListsEdit();
+        renderSuppliers();
+        await saveAndSyncAll(false);
+    }
+    function exportSuppliersCsv() {
+        if (!canReadSuppliers()) return;
+        const rows = Object.values(suppliers).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+        if (!rows.length) { alert('لا يوجد موردين لتصديرهم.'); return; }
+        let csv = "﻿الموردين,المكان,العنوان,رقم التليفون,رقم التليفون2,نوع الصنف,الوصف,حالة التعامل مع الشركة,ملاحظات,الموقف الضريبي,الموقف الحسابي,الاسم الذي يكتب به الشيك,اللوكيشن\n";
+        const SYM = { ok: '✔', no: '✘', star: '*' };
+        rows.forEach(x => { csv += [x.name, x.place, x.address, x.phone, x.phone2, x.itemType, x.description, SYM[x.dealing], x.notes, x.tax, x.accountStatus, x.checkName, x.mapUrl].map(csvCell).join(',') + "\n"; });
+        downloadFileContent(csv, 'text/csv;charset=utf-8;', 'الموردين_سوبرباك.csv');
+    }
+    async function refreshAccSuppliers() {
+        const cur = document.getElementById('acc-supplier').value;
+        try { await pullShared(true); } catch (e) {}
+        fillAccSuppliers(cur);
+    }
+    function fillAccSuppliers(selectedId) {
+        const sel = document.getElementById('acc-supplier');
+        if (!sel) return;
+        const ids = Object.keys(suppliers).sort((a, b) => suppliers[a].name.localeCompare(suppliers[b].name, 'ar'));
+        sel.innerHTML = `<option value="">${ids.length ? '— اختر المورد —' : 'لا يوجد موردين — أضف مورداً'}</option>` +
+            ids.map(id => `<option value="${id}" ${id === selectedId ? 'selected' : ''}>${escapeHtml(suppliers[id].name)}${suppliers[id].dealing === 'no' ? ' (متوقف)' : ''}</option>`).join('');
+        if (selectedId) sel.value = selectedId;
+    }
+
     // ============================================================
     //  الحسابات (أسعار المشتريات) — صلاحيات حسب الإيميل (نفس قواعد Firebase)
     // ============================================================
@@ -2513,6 +2856,8 @@
     function applyAccountsVisibility() {
         const li = document.getElementById('li-accounts');
         if (li) li.style.display = canReadAccounts() ? '' : 'none';
+        const ls = document.getElementById('li-suppliers');
+        if (ls) ls.style.display = canReadSuppliers() ? '' : 'none';
         const lr = document.getElementById('li-reports');
         if (lr) lr.style.display = canReadAccounts() ? '' : 'none';
     }
@@ -2531,6 +2876,7 @@
             total: num(a.total),
             realWeight: num(a.realWeight),
             supplier: String(a.supplier || '').slice(0, 100),
+            supplierId: String(a.supplierId || '').slice(0, 40),
             invoiceNo: String(a.invoiceNo || '').slice(0, 60),
             notes: String(a.notes || '').slice(0, 300)
         };
@@ -2548,7 +2894,7 @@
     function accHaystack(it) {
         const a = accounts[String(it.id)] || {};
         return normalizeAr([it.shape, it.material, it.dimensions, specCellsFor(it).map(c => c.k + ' ' + c.v + ' ' + c.u).join(' '),
-            a.supplier, a.invoiceNo, a.notes, it.arrivalDate, it.purchaseDate, FAMILY_META[materialFamily(it.material)].label].join(' '));
+            supName(a), a.invoiceNo, a.notes, it.arrivalDate, it.purchaseDate, FAMILY_META[materialFamily(it.material)].label].join(' '));
     }
     function buildAccParts() {
         const all = records.purchases.filter(r => r.accepted !== false);
@@ -2572,11 +2918,11 @@
         const q = it.actualQty !== undefined ? `${escapeHtml(it.actualQty)} ${unitLabel(unit)}` : '—';
         const diff = (a && a.realWeight) ? (a.realWeight - (parseFloat(it.weight) || 0)) : null;
         const btn = canWriteAccounts() ? `<button type="button" class="btn btn-edit" onclick="openAccEdit(${Number(it.id)})">${a ? 'تعديل' : 'تسعير'}</button>` : '';
-        const invBtn = (a && a.invoiceNo && canWriteAccounts()) ? `<button type="button" class="btn btn-ghost" onclick="openInvoiceEdit('${encodeURIComponent(a.supplier || '')}','${encodeURIComponent(a.invoiceNo)}')">الخصم والإضافة للفاتورة</button>` : '';
+        const invBtn = (a && a.invoiceNo && canWriteAccounts()) ? `<button type="button" class="btn btn-ghost" onclick="openInvoiceEdit('${encodeURIComponent(supRef(a))}','${encodeURIComponent(a.invoiceNo)}')">الخصم والإضافة للفاتورة</button>` : '';
         const del = (a && canFullAccounts()) ? `<button type="button" class="btn btn-danger" onclick="deleteAccount(${Number(it.id)})">مسح التسعير</button>` : '';
         const price = a
             ? `<span class="acc-price">${fmtMoney(a.total)} ج</span><span>السعر الواحد <b class="num">${fmtMoney(a.unitPrice)}</b> / ${BASIS_LABEL[a.basis]}</span>`
-              + `<span>المورد <b>${escapeHtml(a.supplier || '—')}</b></span><span>فاتورة <b class="num">${escapeHtml(a.invoiceNo || '—')}</b></span>`
+              + `<span>المورد <b>${escapeHtml(supName(a) || '—')}</b></span><span>فاتورة <b class="num">${escapeHtml(a.invoiceNo || '—')}</b></span>`
               + (a.realWeight ? `<span>الوزن الحقيقي <b class="num">${a.realWeight}</b> كجم</span>` : '')
               + (diff !== null ? `<span>الفرق في الوزن <b class="num ${diff > 0 ? 'acc-diff-pos' : 'acc-diff-neg'}">${diff > 0 ? '+' : ''}${diff.toFixed(2)}</b> كجم</span>` : '')
               + (a.notes ? `<span>ملاحظات <b>${escapeHtml(a.notes)}</b></span>` : '')
@@ -2788,8 +3134,8 @@
             if (it.accepted === false) return;
             const a = accounts[String(it.id)];
             if (!a) return;
-            const sup = (a.supplier || '').trim(), no = (a.invoiceNo || '').trim();
-            const key = no ? invoiceKey(sup, no) : 'noinv_' + normalizeAr(sup);
+            const sup = supName(a).trim(), no = (a.invoiceNo || '').trim(), ref = supRef(a);
+            const key = no ? invoiceKey(ref, no) : 'noinv_' + normalizeAr(ref);
             const g = groups[key] = groups[key] || { key, supplier: sup, invoiceNo: no, lines: [], hasNo: !!no };
             g.lines.push({ it, a });
         });
@@ -3164,10 +3510,8 @@
         accEditId = id;
         accQtyTouched = !!a;
         document.getElementById('acc-sub').innerText = `${it.shape} — ${it.material} | ${it.dimensions} | ${it.actualQty !== undefined ? it.actualQty + ' ' + unitLabel(it.unit || shapeUnit(it.shape)) : ''}`;
-        const known = {};
-        Object.values(accounts).forEach(x => { if (x && x.supplier) known[x.supplier] = 1; });
-        document.getElementById('acc-suppliers').innerHTML = Object.keys(known).map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
-        document.getElementById('acc-supplier').value = a ? a.supplier : '';
+        let selId = a && a.supplierId && suppliers[a.supplierId] ? a.supplierId : (a ? (supplierByNormName(a.supplier) || '') : '');
+        fillAccSuppliers(selId);
         document.getElementById('acc-invoice').value = a ? a.invoiceNo : '';
         document.getElementById('acc-basis').value = a ? a.basis : '';
         document.getElementById('acc-billed').value = a ? a.billedQty : '';
@@ -3207,7 +3551,8 @@
         const u = parseFloat(document.getElementById('acc-unit').value) || 0;
         const basisV = document.getElementById('acc-basis').value;
         const err = document.getElementById('acc-err');
-        if (!document.getElementById('acc-supplier').value.trim()) { err.innerText = 'اسم المورد مطلوب.'; document.getElementById('acc-supplier').focus(); return; }
+        const supId = document.getElementById('acc-supplier').value;
+        if (!supId || !suppliers[supId]) { err.innerText = 'اسم المورد مطلوب — اختره من القائمة، أو أضفه من «إدارة الموردين» ثم اضغط ↻.'; document.getElementById('acc-supplier').focus(); return; }
         if (!document.getElementById('acc-invoice').value.trim()) { err.innerText = 'رقم الفاتورة مطلوب.'; document.getElementById('acc-invoice').focus(); return; }
         if (!basisV) { err.innerText = 'تحديد نوع السعر مطلوب (كيلو / متر / قطعة).'; document.getElementById('acc-basis').focus(); return; }
         if (!(q > 0)) { err.innerText = basisV === 'kg' ? 'الوزن الحقيقي بالكيلو مطلوب.' : `الكمية المحاسب عليها (${BASIS_LABEL[basisV]}) مطلوبة.`; document.getElementById('acc-billed').focus(); return; }
@@ -3215,7 +3560,7 @@
         const rec = sanitizeAccount({
             basis: document.getElementById('acc-basis').value, unitPrice: u, billedQty: q, total: Math.round(q * u * 100) / 100,
             realWeight: basisV === 'kg' ? q : 0,
-            supplier: document.getElementById('acc-supplier').value.trim(), invoiceNo: document.getElementById('acc-invoice').value.trim(),
+            supplier: suppliers[supId].name, supplierId: supId, invoiceNo: document.getElementById('acc-invoice').value.trim(),
             notes: document.getElementById('acc-notes').value.trim(), by: session.email || '', at: new Date().toISOString()
         });
         accounts[String(it.id)] = rec;
@@ -3243,7 +3588,7 @@
             const a = accounts[String(it.id)];
             const diff = (a && a.realWeight) ? (a.realWeight - (parseFloat(it.weight) || 0)).toFixed(2) : '';
             csv += [it.shape, it.dimensions, it.material, it.actualQty === undefined ? '' : it.actualQty, unitLabel(it.unit || shapeUnit(it.shape)), diff,
-                a ? a.total : '', a ? a.unitPrice : '', a ? a.supplier : '', a ? a.invoiceNo : '', a ? BASIS_LABEL[a.basis] : '', a && a.realWeight ? a.realWeight : '',
+                a ? a.total : '', a ? a.unitPrice : '', a ? supName(a) : '', a ? a.invoiceNo : '', a ? BASIS_LABEL[a.basis] : '', a && a.realWeight ? a.realWeight : '',
                 it.arrivalDate || it.purchaseDate || '', a ? a.notes : ''].map(csvCell).join(',') + "\n";
         });
         downloadFileContent(csv, 'text/csv;charset=utf-8;', 'حسابات_المشتريات_سوبرباك.csv');
