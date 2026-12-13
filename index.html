@@ -722,6 +722,11 @@
                 <button class="btn btn-success admin-only" onclick="openMImportPicker()">📥 استيراد بيانات من Excel (.xlsm / .xlsx)</button>
                 <input type="file" id="mimp-file" accept=".xlsx,.xlsm" style="display:none;" onchange="mimpFileChosen(this)">
                 <button class="btn btn-primary" onclick="exportMaterialsXlsx()">📤 تصدير البيانات إلى Excel (بنفس ترتيب ملف materialprdatabase)</button>
+                <div class="admin-only" style="margin-top:14px;padding:10px 12px;border:2px solid #b3362a;border-radius:8px;background:#fdf0ee;">
+                    <div style="font-weight:800;color:#a32a1f;margin-bottom:4px;">⚠️ منطقة خطرة — حذف كل البيانات</div>
+                    <div style="font-size:.85rem;color:#7a2a22;margin-bottom:8px;">يحذف كل النواقص والمشتريات والمرتجعات وبيانات الحسابات (التسعير والفواتير) من هذا الجهاز ومن السيرفر لكل المستخدمين، ولا يمكن التراجع. <b>الأشكال وأنواع الخامات والإعدادات وقائمة الموردين تبقى كما هي.</b> يُنصح بعمل «نسخ احتياطي» و«تصدير Excel» قبل الحذف.</div>
+                    <button class="btn btn-danger" onclick="openWipeModal()">🗑️ حذف كل البيانات</button>
+                </div>
                 <p class="helper-note">
                     يحفظ «النسخ الاحتياطي» جميع النواقص والمشتريات والأشكال والخامات في ملف على هاتفك لنقلها أو استرجاعها لاحقاً.
                 </p>
@@ -903,6 +908,17 @@
         <div id="mimp-summary"></div>
         <p class="helper-note">الصفوف التي حالتها «وصلت» تُسجَّل في المشتريات والباقي في النواقص. أي عمود ليس له حقل في البرنامج يُتجاهل. الأوزان تُحسب من جديد.</p>
         <div class="btn-row"><button type="button" id="mimp-go" class="btn btn-success" onclick="mimpConfirm()">استيراد</button><button type="button" class="btn btn-secondary" onclick="mimpClose()">إلغاء</button></div>
+    </div>
+</div>
+<div id="wipe-modal" class="recv-overlay" onclick="if(event.target===this)closeWipeModal()">
+    <div class="recv-box">
+        <h3 style="color:#a32a1f;">⚠️ تأكيد حذف كل البيانات</h3>
+        <div class="imp-line bad"><b>تحذير:</b> سيتم حذف <b>كل</b> النواقص والمشتريات والمرتجعات وبيانات الحسابات نهائياً من السيرفر ومن كل الأجهزة، ولا يمكن التراجع.</div>
+        <div id="wipe-counts" class="recv-sub"></div>
+        <div class="imp-line ok">لن يُحذف: الأشكال الهندسية، أنواع الخامات، وحدات الشراء، قائمة الموردين، الحسابات والصلاحيات، سجل العمليات.</div>
+        <div class="form-group" style="margin-top:10px;"><label>للتأكيد أدخل كلمة مرور حسابك (الأدمن):</label><input type="password" id="wipe-pw" autocomplete="current-password"></div>
+        <div id="wipe-err" class="recv-warn"></div>
+        <div class="btn-row"><button type="button" id="wipe-go" class="btn btn-danger" onclick="confirmWipe()">حذف كل البيانات نهائياً</button><button type="button" class="btn btn-secondary" onclick="closeWipeModal()">إلغاء</button></div>
     </div>
 </div>
 <div id="recv-modal" class="recv-overlay" onclick="if(event.target===this)closeReceive()">
@@ -4699,6 +4715,42 @@
         if (!records.shortages.length && !records.purchases.length) { alert('لا توجد بيانات لتصديرها.'); return; }
         const u8 = buildMaterialsXlsx();
         downloadFileContent(u8, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `خامات_سوبرباك_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+    // ===== حذف كل البيانات (للأدمن فقط، بتأكيد كلمة المرور) =====
+    function openWipeModal() {
+        if (!isAdminUser()) { alert('هذا الإجراء متاح لحساب الأدمن فقط.'); return; }
+        document.getElementById('wipe-counts').innerText = `النواقص: ${records.shortages.length} — المشتريات والمرتجعات: ${records.purchases.length} — بيانات الحسابات والفواتير: ${Object.keys(accounts).length + Object.keys(invoices).length}`;
+        document.getElementById('wipe-pw').value = '';
+        document.getElementById('wipe-err').innerText = '';
+        const go = document.getElementById('wipe-go'); if (go) go.disabled = false;
+        document.getElementById('wipe-modal').style.display = 'flex';
+    }
+    function closeWipeModal() { const m = document.getElementById('wipe-modal'); if (m) m.style.display = 'none'; }
+    async function confirmWipe() {
+        if (!isAdminUser()) return;
+        const err = document.getElementById('wipe-err'), go = document.getElementById('wipe-go');
+        const pw = document.getElementById('wipe-pw').value;
+        if (!pw) { err.innerText = 'أدخل كلمة مرور حسابك للتأكيد.'; return; }
+        go.disabled = true; err.innerText = 'جاري التحقق من كلمة المرور...';
+        try {
+            await authPost(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY}`,
+                { 'Content-Type': 'application/json' }, JSON.stringify({ email: session.email, password: pw, returnSecureToken: false }));
+        } catch (e) {
+            go.disabled = false;
+            err.innerText = (e instanceof AuthError && /PASSWORD|CREDENTIAL|INVALID|EMAIL/i.test(String(e.message))) ? 'كلمة المرور غير صحيحة.' : 'تعذر التحقق من كلمة المرور. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.';
+            return;
+        }
+        const nS = records.shortages.length, nP = records.purchases.length, accKeys = Object.keys(accounts).concat(Object.keys(invoices));
+        records.shortages.forEach(r => queueOp(`shortages/${r.id}`, null));
+        records.purchases.forEach(r => queueOp(`purchases/${r.id}`, null));
+        accKeys.forEach(k => queueOp(`accounts/${k}`, null));
+        records.shortages = []; records.purchases = []; accounts = {}; invoices = {};
+        queueLog('wipe_all', `حذف كل البيانات: ${nS} نقص، ${nP} مشتريات/مرتجعات، ${accKeys.length} سجل حسابات (الأشكال والخامات والإعدادات لم تُحذف)`);
+        closeWipeModal();
+        renderRecords();
+        try { renderAccounts(); } catch (e) {}
+        await saveAndSyncAll(false);
+        alert('تم حذف كل البيانات. الأشكال وأنواع الخامات والإعدادات كما هي.');
     }
     function downloadFileContent(content, mimeType, fileName) {
         const blob = new Blob([content], { type: mimeType });
