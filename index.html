@@ -721,6 +721,7 @@
                 <input type="file" id="restore-file-input" accept=".json,application/json" style="display:none;" onchange="importBackup(event)">
                 <button class="btn btn-success admin-only" onclick="openMImportPicker()">📥 استيراد بيانات من Excel (.xlsm / .xlsx)</button>
                 <input type="file" id="mimp-file" accept=".xlsx,.xlsm" style="display:none;" onchange="mimpFileChosen(this)">
+                <button class="btn btn-primary" onclick="exportMaterialsXlsx()">📤 تصدير البيانات إلى Excel (بنفس ترتيب ملف materialprdatabase)</button>
                 <p class="helper-note">
                     يحفظ «النسخ الاحتياطي» جميع النواقص والمشتريات والأشكال والخامات في ملف على هاتفك لنقلها أو استرجاعها لاحقاً.
                 </p>
@@ -4587,6 +4588,117 @@
         try { renderAccounts(); } catch (e) {}
         await saveAndSyncAll(false);
         alert(msg);
+    }
+    // ===== تصدير البيانات إلى Excel (بنفس ترتيب أعمدة ملف materialprdatabase) =====
+    const MEXP_HEADERS = ['#', 'الخامة', 'مقاس الخامة', 'نوع الخامة', 'الكمية المطلوبة', 'حالة الوصول', 'ملاحظات', 'تاريخ الوصول', 'DWtextbox', 'Dipth/widU', 'Ttextbox', 'TichU', 'Ltextbox', 'lenU', 'Qtextbox', 'QuanU',
+        'الوزن للقطعة الواحدة او البند الواحد (كيلو)', 'الوزن للقطع بالعداد المطلوبة(كيلو)', 'الفرق في الوزن', 'اجمالى المبلغ المتوقع', 'اجمالى السعر الفعلى للشراء', 'الفرق فى السعر', 'السعر الواحد', 'المورد', 'رقم الفاتورة',
+        'تم الدفع للمورد', 'نظام الدفع', 'تحديد نوع السعر  كيلو/متر/قطعة', 'تاريخ التسجيل', 'صنف مستعجل', 'العدد الفعلى للشراء', 'الوحدة للعدد الفعلى', 'علامة الجودة', 'ملاحظات الاستلام', 'تاريخ الاستحقاق',
+        'الوزن الحقيقي بالكيلو', 'ملاحظات على الفاتورة', 'تم الاستبدال/الرجوع', 'تاريخ الاسترجاع او التبديل', 'الحالة', 'النجوم'];
+    const MEXP_DATE_COLS = [7, 28], MEXP_TICK_COLS = [5, 29, 32];
+    function mexpDims(it) {
+        const list = (Array.isArray(it.dimensionsList) && it.dimensionsList.length) ? it.dimensionsList.map(d => ({ name: d.name, value: Number(d.value), unit: d.unit }))
+            : getNormalizedDimensionsCm(it).map(d => ({ name: d.name, value: Number(d.cm), unit: 'cm' }));
+        const key = mFuzzy(it.shape, Object.keys(MIMP_BUILTIN_DIMS));
+        let cols = list.slice(0, 3);
+        if (key) {
+            const out = []; let ok = true;
+            MIMP_BUILTIN_DIMS[key].forEach(ex => {
+                const c = mCanonDim(ex[0]);
+                const f = list.find(d => mCanonDim(d.name) === c) || (c === 'قطر' && list.find(d => mCanonDim(d.name) === 'عرض')) || (c === 'عرض' && list.find(d => mCanonDim(d.name) === 'قطر')) || (c === 'ارتفاع' && list.find(d => mCanonDim(d.name) === 'عرض'));
+                if (f) out.push(f); else ok = false;
+            });
+            if (ok && out.length) cols = out;
+        }
+        const extra = list.filter(d => cols.indexOf(d) < 0 && !(key && cols.some(c => c.name === d.name)));
+        const text = cols.concat(list.length > 3 ? extra : []).map(d => d.value + (d.unit || '')).join(' x ');
+        return { cols, text };
+    }
+    function mexpDateSerial(s) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); if (!m) return '';
+        return Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) + 25569;
+    }
+    function mexpRows() {
+        const canAcc = canReadAccounts();
+        const rows = [];
+        const all = records.shortages.map(r => ({ r, kind: 'نقص' })).concat(records.purchases.map(r => ({ r, kind: r.accepted === false ? 'مرتجع' : 'مشترى' })));
+        all.sort((a, b) => String(a.r.date || '').localeCompare(String(b.r.date || '')) || (Number(a.r.id) - Number(b.r.id)));
+        all.forEach((o, i) => {
+            const it = o.r, bought = o.kind !== 'نقص';
+            const d = mexpDims(it);
+            const a = canAcc && bought ? accounts[String(it.id)] : null;
+            const qty = Number(it.qty) || 0, w = parseFloat(it.weight) || 0;
+            const row = new Array(MEXP_HEADERS.length).fill('');
+            row[0] = i + 1; row[1] = it.shape; row[2] = d.text; row[3] = it.material; row[4] = qty + ' قطع'; row[5] = bought ? 'ü' : ''; row[7] = bought ? mexpDateSerial(it.arrivalDate || it.purchaseDate) : '';
+            d.cols.forEach((c, k) => { row[8 + k * 2] = c.value; row[9 + k * 2] = c.unit; });
+            row[14] = qty; row[15] = 'قطع';
+            row[16] = qty ? Math.round(w / qty * 1e5) / 1e5 : ''; row[17] = w;
+            if (a) {
+                row[18] = a.realWeight ? Math.round((a.realWeight - w) * 100) / 100 : '';
+                row[20] = a.total; row[22] = a.unitPrice; row[23] = supName(a); row[24] = a.invoiceNo; row[27] = BASIS_LABEL[a.basis] || ''; row[35] = a.billedQty || ''; row[36] = a.notes || '';
+            }
+            row[28] = mexpDateSerial(it.date); row[29] = Number(it.stars) >= 4 ? 'ü' : '';
+            if (bought) {
+                row[30] = it.actualQty === undefined ? '' : it.actualQty; row[31] = it.unit === 'm' ? 'm' : (it.unit === 'pc' ? 'قطع' : '');
+                row[32] = it.accepted === true ? 'ü' : (it.accepted === false ? 'û' : ''); row[33] = it.receiveNote || '';
+                row[37] = it.accepted === false ? 'مرتجع' : '';
+            }
+            row[39] = o.kind; row[40] = Number(it.stars) || '';
+            rows.push(row);
+        });
+        return rows;
+    }
+    function mexpColName(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+    function mexpXml(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''); }
+    let _crcT = null;
+    function mexpCrc(u8) {
+        if (!_crcT) { _crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; _crcT[n] = c >>> 0; } }
+        let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = _crcT[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+    function mexpZip(files) {
+        const enc = new TextEncoder(); const parts = [], central = []; let offset = 0;
+        files.forEach(f => {
+            const name = enc.encode(f.name), data = enc.encode(f.text), crc = mexpCrc(data);
+            const lh = new Uint8Array(30 + name.length), dv = new DataView(lh.buffer);
+            dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true); dv.setUint16(8, 0, true); dv.setUint32(14, crc, true); dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true); dv.setUint16(26, name.length, true);
+            lh.set(name, 30); parts.push(lh, data);
+            const ch = new Uint8Array(46 + name.length), cv = new DataView(ch.buffer);
+            cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
+            ch.set(name, 46); central.push(ch); offset += lh.length + data.length;
+        });
+        const cdSize = central.reduce((s, c) => s + c.length, 0);
+        const end = new Uint8Array(22), ev = new DataView(end.buffer);
+        ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+        const all = parts.concat(central, [end]); const total = all.reduce((s, p) => s + p.length, 0);
+        const out = new Uint8Array(total); let p = 0; all.forEach(x => { out.set(x, p); p += x.length; }); return out;
+    }
+    function buildMaterialsXlsx() {
+        const rows = mexpRows();
+        const cell = (v, c, r) => {
+            const ref = mexpColName(c) + r;
+            if (v === '' || v === null || v === undefined) return '';
+            if (r === 1) return `<c r="${ref}" t="inlineStr" s="1"><is><t>${mexpXml(v)}</t></is></c>`;
+            if (MEXP_DATE_COLS.includes(c) && typeof v === 'number') return `<c r="${ref}" s="2"><v>${v}</v></c>`;
+            if (typeof v === 'number') return `<c r="${ref}"><v>${v}</v></c>`;
+            return `<c r="${ref}" t="inlineStr"${MEXP_TICK_COLS.includes(c) ? ' s="3"' : ''}><is><t xml:space="preserve">${mexpXml(v)}</t></is></c>`;
+        };
+        const all = [MEXP_HEADERS].concat(rows);
+        const sheetRows = all.map((row, i) => `<row r="${i + 1}">${row.map((v, c) => cell(v, c, i + 1)).join('')}</row>`).join('');
+        const cols = MEXP_HEADERS.map((h, i) => `<col min="${i + 1}" max="${i + 1}" width="${i === 2 ? 26 : (i === 1 || i === 3 ? 16 : (i >= 16 ? 14 : 11))}" customWidth="1"/>`).join('');
+        const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${sheetRows}</sheetData><autoFilter ref="A1:${mexpColName(MEXP_HEADERS.length - 1)}${all.length}"/></worksheet>`;
+        const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="11"/><name val="Wingdings"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+        return mexpZip([
+            { name: '[Content_Types].xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+            { name: '_rels/.rels', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+            { name: 'xl/workbook.xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="PRMTble" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+            { name: 'xl/_rels/workbook.xml.rels', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+            { name: 'xl/styles.xml', text: styles },
+            { name: 'xl/worksheets/sheet1.xml', text: sheet }
+        ]);
+    }
+    function exportMaterialsXlsx() {
+        if (!records.shortages.length && !records.purchases.length) { alert('لا توجد بيانات لتصديرها.'); return; }
+        const u8 = buildMaterialsXlsx();
+        downloadFileContent(u8, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `خامات_سوبرباك_${new Date().toISOString().slice(0, 10)}.xlsx`);
     }
     function downloadFileContent(content, mimeType, fileName) {
         const blob = new Blob([content], { type: mimeType });
