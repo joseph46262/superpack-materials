@@ -466,6 +466,19 @@
         .recv-check { display:flex; gap:10px; align-items:flex-start; background:#f3f6f9; border:1px solid #d5dde5; border-radius:8px; padding:10px; margin:10px 0; cursor:pointer; }
         .recv-check input { width:22px; height:22px; margin-top:2px; flex:none; }
         .recv-warn { font-size:.8rem; color:#a32a1f; margin:-4px 0 8px; }
+
+        /* ===== الحسابات ===== */
+        .acc-part { border:1px solid var(--steel-200,#d5dde5); border-inline-start:6px solid var(--fam,#8a95a1); border-radius:8px; background:#fff; margin-top:12px; padding:10px 12px; }
+        .acc-last { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; background:#f3f7fb; border-radius:6px; padding:8px 10px; margin-top:8px; font-size:.84rem; }
+        .acc-last b { color:var(--ink,#1f2a35); }
+        .acc-price { font-weight:800; font-size:1.02rem; color:#176a3a; direction:ltr; }
+        .acc-none { color:#a36a00; font-weight:700; }
+        .acc-hist { margin-top:8px; font-size:.82rem; }
+        .acc-hist summary { cursor:pointer; color:var(--primary); font-weight:600; }
+        .acc-row { border-top:1px dashed #cfd8e0; padding:7px 2px; display:flex; flex-wrap:wrap; gap:3px 14px; align-items:center; }
+        .acc-row .btn { padding:3px 12px; font-size:.78rem; }
+        .acc-total { background:#eef6ee; border:1px solid #bcdcc3; border-radius:6px; padding:8px 10px; margin:6px 0; font-weight:700; }
+        .acc-diff-pos { color:#a32a1f; } .acc-diff-neg { color:#176a3a; }
     </style>
 </head>
 <body>
@@ -521,6 +534,7 @@
             <ul class="tree">
                 <li><button type="button" class="tree-item active" id="tab-shortages" onclick="switchTab('shortages')"><span class="ti-ico">📋</span><span class="ti-text">النواقص (المطلوب)</span></button></li>
                 <li><button type="button" class="tree-item" id="tab-purchases" onclick="switchTab('purchases')"><span class="ti-ico">🛒</span><span class="ti-text">المشتريات (المستلم)</span></button></li>
+                <li id="li-accounts" style="display:none"><button type="button" class="tree-item" id="tab-accounts" onclick="switchTab('accounts')"><span class="ti-ico">💰</span><span class="ti-text">الحسابات (أسعار المشتريات)</span></button></li>
                 <li><button type="button" class="tree-item" id="tab-returns" onclick="switchTab('returns')"><span class="ti-ico">↩️</span><span class="ti-text">المرتجعات للمورد</span></button></li>
                 <li class="tree-group" id="tree-settings">
                     <button type="button" class="tree-item tree-parent" id="tab-admin" onclick="onSettingsParentClick()"><span class="ti-ico">⚙️</span><span class="ti-text">إعدادات البرنامج</span><span class="tree-arrow">▾</span></button>
@@ -592,6 +606,21 @@
             <div id="family-chips" class="chips"></div>
             <div id="records-summary" class="summary"></div>
             <div id="records-list"></div>
+        </div>
+
+        <div id="accounts-section" class="card" style="display:none;">
+            <div class="list-head">
+                <h3 style="margin:0;">الحسابات — أسعار المشتريات</h3>
+                <button class="btn btn-ghost" onclick="exportAccountsCsv()">تصدير Excel</button>
+            </div>
+            <p class="helper-note" style="margin:0;">كل صنف يظهر مرة واحدة مع <b>آخر عملية شراء</b> في الأعلى وتاريخ الشراء السابق تحتها. الحسابات للمشتريات المقبولة فقط.</p>
+            <div class="search-row">
+                <svg class="search-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                <input type="text" id="acc-search" inputmode="search" autocomplete="off" placeholder="ابحث بالخامة أو الشكل أو المقاس أو المورد أو رقم الفاتورة..." oninput="accState.q=this.value; renderAccounts()">
+                <button type="button" id="acc-clear" class="search-clear" style="display:none;" onclick="accState.q=''; accState.f='all'; document.getElementById('acc-search').value=''; renderAccounts()">✕</button>
+            </div>
+            <div id="acc-chips" class="chips"></div>
+            <div id="acc-list"></div>
         </div>
 
         <div id="admin-section" class="tab-content">
@@ -699,6 +728,27 @@
 </div>
 
 
+
+<div id="acc-modal" class="recv-overlay" onclick="if(event.target===this)closeAccEdit()">
+    <div class="recv-box">
+        <h3>تسعير عملية شراء</h3>
+        <div class="recv-sub" id="acc-sub"></div>
+        <div class="form-group"><label>المورد:</label><input type="text" id="acc-supplier" list="acc-suppliers" maxlength="100"><datalist id="acc-suppliers"></datalist></div>
+        <div class="form-group"><label>رقم الفاتورة:</label><input type="text" id="acc-invoice" maxlength="60"></div>
+        <div class="form-group"><label>تحديد نوع السعر:</label>
+            <select id="acc-basis" onchange="accAutoQty(true)"><option value="kg">كيلو</option><option value="m">متر</option><option value="pc">قطعة</option></select></div>
+        <div class="form-group"><label>الوزن الحقيقي بالكيلو (من الفاتورة/الميزان):</label><input type="number" id="acc-weight" step="any" min="0" inputmode="decimal" oninput="accAutoQty(false)"></div>
+        <div class="form-group"><label id="acc-qty-label">الكمية المحاسب عليها:</label><input type="number" id="acc-billed" step="any" min="0" inputmode="decimal" oninput="accQtyTouched=true; accCalc()"></div>
+        <div class="form-group"><label id="acc-price-label">السعر الواحد:</label><input type="number" id="acc-unit" step="any" min="0" inputmode="decimal" oninput="accCalc()"></div>
+        <div class="acc-total" id="acc-total">الإجمالي: —</div>
+        <div class="form-group"><label>ملاحظات على الفاتورة:</label><input type="text" id="acc-notes" maxlength="300"></div>
+        <div id="acc-err" class="recv-warn"></div>
+        <div class="btn-row">
+            <button class="btn btn-primary" onclick="saveAccEdit()">حفظ</button>
+            <button class="btn btn-secondary" onclick="closeAccEdit()">إلغاء</button>
+        </div>
+    </div>
+</div>
 <div id="recv-modal" class="recv-overlay" onclick="if(event.target===this)closeReceive()">
     <div class="recv-box">
         <h3>استلام الخامة</h3>
@@ -1141,6 +1191,7 @@
         const denied = document.getElementById('admin-denied-box');
         if (denied) denied.style.display = 'none';
         if (!admin && currentAdminSub !== 'backup') currentAdminSub = 'backup';
+        applyAccountsVisibility();
     }
 
     function applyAdminAccess() {
@@ -1348,6 +1399,7 @@
             localStorage.setItem(STORAGE_KEYS.materials, JSON.stringify(materials));
             localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(records));
             localStorage.setItem(STORAGE_KEYS.shapeUnits, JSON.stringify(shapeUnits));
+            localStorage.setItem('ws_accounts_v1', JSON.stringify(accounts));
             localStorage.setItem(STORAGE_KEYS.lastLocalSyncTs, String(lastLocalEditTime));
         } catch (e) {
             console.warn("LocalStorage error:", e);
@@ -1611,7 +1663,8 @@
             purchases: Object.assign({}, c.purchases),
             shapes: Object.assign({}, c.shapes),
             materials: Object.assign({}, c.materials),
-            shapeUnits: Object.assign({}, c.shapeUnits)
+            shapeUnits: Object.assign({}, c.shapeUnits),
+            accounts: Object.assign({}, c.accounts)
         };
         // نعيد تطبيق التعديلات المعلقة فوق نسخة السيرفر حتى لا تختفي
         outbox.forEach(op => {
@@ -1636,6 +1689,9 @@
         const newUnits = {};
         Object.keys(maps.shapeUnits).forEach(k => { const v = maps.shapeUnits[k]; if (v === 'm' || v === 'pc') newUnits[decKey(k)] = v; });
         shapeUnits = newUnits;
+        const newAcc = {};
+        if (canReadAccounts()) Object.keys(maps.accounts).forEach(k => { if (maps.accounts[k] && typeof maps.accounts[k] === 'object') newAcc[k] = sanitizeAccount(maps.accounts[k]); });
+        accounts = newAcc;
         if (Object.keys(newShapes).length > 0) shapes = newShapes;
         if (Object.keys(newMats).length > 0) materials = newMats;
         records = { shortages: mapToList(maps.shortages), purchases: mapToList(maps.purchases) };
@@ -1646,6 +1702,7 @@
         if (prevShapes !== JSON.stringify(shapes)) renderDimensionInputs();
         updateLiveWeight();
         renderRecords();
+        if (currentTab === 'accounts') renderAccounts();
         if (currentTab === 'admin') renderAdminLists();
     }
 
@@ -1673,12 +1730,13 @@
 
             setSyncStatus('جاري التحديث من السيرفر...');
             const names = ['shortages', 'purchases', 'shapes', 'materials', 'shapeUnits'];
+            if (canReadAccounts()) names.push('accounts');
             const responses = await Promise.all(names.map(n => dbRequest('GET', n)));
             for (const r of responses) {
                 if (!r.ok) throw new HttpError(r.status);
             }
             const parts = await Promise.all(responses.map(readJson));
-            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {}, shapeUnits: parts[4] || {} };
+            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {}, shapeUnits: parts[4] || {}, accounts: parts[5] || {} };
 
             maybeReconcileLocal(cloud.shortages, cloud.purchases);
             applyCloudSnapshot(cloud);
@@ -2135,8 +2193,18 @@
         const mainForm = document.getElementById('main-form-section');
         const recordsSec = document.getElementById('records-section');
         const adminSec = document.getElementById('admin-section');
+        const accSec = document.getElementById('accounts-section');
+        if (accSec) accSec.style.display = 'none';
+        if (tab === 'accounts' && !canReadAccounts()) tab = currentTab = 'shortages';
 
-        if (tab === 'admin') {
+        if (tab === 'accounts') {
+            const b = document.getElementById('tab-accounts'); if (b) b.classList.add('active');
+            mainForm.style.display = 'none';
+            recordsSec.style.display = 'none';
+            adminSec.style.display = 'none';
+            accSec.style.display = 'block';
+            renderAccounts();
+        } else if (tab === 'admin') {
             const target = sub || currentAdminSub || 'backup';
             mainForm.style.display = 'none';
             recordsSec.style.display = 'none';
@@ -2286,6 +2354,208 @@
         renderRecords();
         await saveAndSyncAll(false);
         alert(good ? 'تم نقل الصنف إلى المشتريات.' : 'تم تسجيل الصنف كمرفوض ونقله إلى المرتجعات للمورد.');
+    }
+
+
+    // ============================================================
+    //  الحسابات (أسعار المشتريات) — صلاحيات حسب الإيميل (نفس قواعد Firebase)
+    // ============================================================
+    const ACCOUNT_ACCESS = {
+        "josephdos46262@gmail.com":          { read: true, write: true,  full: true  },
+        "superpackm92@gmail.com":            { read: true, write: true,  full: false },
+        "purchingorder@superpackegypt.com":  { read: true, write: false, full: false }
+    };
+    function accLevel() {
+        const e = String(session.email || '').toLowerCase();
+        return ACCOUNT_ACCESS[e] || { read: false, write: false, full: false };
+    }
+    function canReadAccounts() { return accLevel().read; }
+    function canWriteAccounts() { return accLevel().write; }
+    function canFullAccounts() { return accLevel().full; }
+    function applyAccountsVisibility() {
+        const li = document.getElementById('li-accounts');
+        if (li) li.style.display = canReadAccounts() ? '' : 'none';
+    }
+    let accounts = safeJsonParse(localStorage.getItem('ws_accounts_v1'), null) || {};
+    if (typeof accounts !== 'object' || Array.isArray(accounts)) accounts = {};
+    const accState = { q: '', f: 'all' };
+    const BASIS_LABEL = { kg: 'كيلو', m: 'متر', pc: 'قطعة' };
+
+    function sanitizeAccount(a) {
+        a = a || {};
+        const num = (v) => { const n = Number(v); return isFinite(n) && n >= 0 ? n : 0; };
+        const out = {
+            basis: (a.basis === 'm' || a.basis === 'pc') ? a.basis : 'kg',
+            unitPrice: num(a.unitPrice),
+            billedQty: num(a.billedQty),
+            total: num(a.total),
+            realWeight: num(a.realWeight),
+            supplier: String(a.supplier || '').slice(0, 100),
+            invoiceNo: String(a.invoiceNo || '').slice(0, 60),
+            notes: String(a.notes || '').slice(0, 300)
+        };
+        if (a.by) out.by = String(a.by);
+        if (a.at) out.at = String(a.at);
+        return out;
+    }
+    function partKey(it) {
+        const dims = getNormalizedDimensionsCm(it).map(d => `${d.name}:${Number(d.cm.toFixed(3))}`).join('|');
+        return `${it.shape}#${it.material}#${dims}`;
+    }
+    function purchaseSortKey(it) { return String(it.arrivalDate || it.purchaseDate || it.date || ''); }
+    function fmtMoney(n) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+
+    function accHaystack(it) {
+        const a = accounts[String(it.id)] || {};
+        return normalizeAr([it.shape, it.material, it.dimensions, specCellsFor(it).map(c => c.k + ' ' + c.v + ' ' + c.u).join(' '),
+            a.supplier, a.invoiceNo, a.notes, it.arrivalDate, it.purchaseDate, FAMILY_META[materialFamily(it.material)].label].join(' '));
+    }
+    function buildAccParts() {
+        const all = records.purchases.filter(r => r.accepted !== false);
+        const map = {};
+        all.forEach(it => { (map[partKey(it)] = map[partKey(it)] || []).push(it); });
+        const tokens = normalizeAr(accState.q).split(' ').filter(Boolean);
+        let parts = Object.keys(map).map(k => {
+            const rows = map[k].slice().sort((x, y) => purchaseSortKey(y).localeCompare(purchaseSortKey(x)) || (y.id - x.id));
+            return { key: k, rows: rows, last: rows[0], hay: rows.map(accHaystack).join(' ') };
+        });
+        parts = parts.filter(p => tokens.every(t => p.hay.includes(t)));
+        parts.forEach(p => { p.unpriced = p.rows.some(r => !accounts[String(r.id)]); });
+        const counts = { all: parts.length, unpriced: parts.filter(p => !accounts[String(p.last.id)]).length };
+        if (accState.f === 'unpriced') parts = parts.filter(p => !accounts[String(p.last.id)]);
+        parts.sort((a, b) => purchaseSortKey(b.last).localeCompare(purchaseSortKey(a.last)));
+        return { parts, counts, total: all.length };
+    }
+    function accRowHtml(it, isLast) {
+        const a = accounts[String(it.id)];
+        const unit = it.unit || shapeUnit(it.shape);
+        const q = it.actualQty !== undefined ? `${escapeHtml(it.actualQty)} ${unitLabel(unit)}` : '—';
+        const diff = (a && a.realWeight) ? (a.realWeight - (parseFloat(it.weight) || 0)) : null;
+        const btn = canWriteAccounts() ? `<button type="button" class="btn btn-edit" onclick="openAccEdit(${Number(it.id)})">${a ? 'تعديل' : 'تسعير'}</button>` : '';
+        const del = (a && canFullAccounts()) ? `<button type="button" class="btn btn-danger" onclick="deleteAccount(${Number(it.id)})">مسح التسعير</button>` : '';
+        const price = a
+            ? `<span class="acc-price">${fmtMoney(a.total)} ج</span><span>السعر الواحد <b class="num">${fmtMoney(a.unitPrice)}</b> / ${BASIS_LABEL[a.basis]}</span>`
+              + `<span>المورد <b>${escapeHtml(a.supplier || '—')}</b></span><span>فاتورة <b class="num">${escapeHtml(a.invoiceNo || '—')}</b></span>`
+              + (a.realWeight ? `<span>الوزن الحقيقي <b class="num">${a.realWeight}</b> كجم</span>` : '')
+              + (diff !== null ? `<span>الفرق في الوزن <b class="num ${diff > 0 ? 'acc-diff-pos' : 'acc-diff-neg'}">${diff > 0 ? '+' : ''}${diff.toFixed(2)}</b> كجم</span>` : '')
+              + (a.notes ? `<span>ملاحظات <b>${escapeHtml(a.notes)}</b></span>` : '')
+            : `<span class="acc-none">غير مسعّر بعد</span>`;
+        return `<div class="${isLast ? 'acc-last' : 'acc-row'}"><span>${isLast ? 'آخر شراء' : 'شراء'} <b class="num">${escapeHtml(it.arrivalDate || it.purchaseDate || it.date)}</b></span><span>الكمية <b class="num">${q}</b></span>${price}${btn}${del}</div>`;
+    }
+    function renderAccounts() {
+        const box = document.getElementById('acc-list');
+        if (!box) return;
+        if (!canReadAccounts()) { box.innerHTML = '<div class="empty">ليس لديك صلاحية الدخول إلى الحسابات.</div>'; return; }
+        const clr = document.getElementById('acc-clear');
+        if (clr) clr.style.display = (accState.q || accState.f !== 'all') ? '' : 'none';
+        const r = buildAccParts();
+        const chips = document.getElementById('acc-chips');
+        if (chips) chips.innerHTML =
+            `<button type="button" class="chip ${accState.f === 'all' ? 'active' : ''}" onclick="accState.f='all'; renderAccounts()">كل الأصناف <span class="cnt">${r.counts.all}</span></button>`
+            + `<button type="button" class="chip ${accState.f === 'unpriced' ? 'active' : ''}" onclick="accState.f='unpriced'; renderAccounts()">آخر شراء غير مسعّر <span class="cnt">${r.counts.unpriced}</span></button>`;
+        if (r.total === 0) { box.innerHTML = '<div class="empty">لا توجد مشتريات مقبولة بعد.</div>'; return; }
+        if (r.parts.length === 0) { box.innerHTML = '<div class="empty">لا توجد نتائج مطابقة. جرّب كلمة أقصر.</div>'; return; }
+        box.innerHTML = r.parts.map(p => {
+            const it = p.last, fam = FAMILY_META[materialFamily(it.material)];
+            const cells = specCellsFor(it).map(c => `<span>${escapeHtml(c.k)} <b class="num">${escapeHtml(c.v)}${escapeHtml(c.u)}</b></span>`).join(' × ');
+            const older = p.rows.slice(1);
+            return `<article class="acc-part" style="--fam:${fam.color}">
+                <div class="rec-title"><span class="rec-shape">${escapeHtml(it.shape)}</span><span class="rec-mat">${escapeHtml(it.material)}</span><span class="stars-lbl">${p.rows.length} عملية شراء</span></div>
+                <div class="rec-meta">${cells}</div>
+                ${accRowHtml(it, true)}
+                ${older.length ? `<details class="acc-hist"><summary>عمليات الشراء السابقة (${older.length})</summary>${older.map(x => accRowHtml(x, false)).join('')}</details>` : ''}
+            </article>`;
+        }).join('');
+    }
+
+    let accEditId = null, accQtyTouched = false;
+    function openAccEdit(id) {
+        if (!canWriteAccounts()) { alert('ليس لديك صلاحية التعديل في الحسابات.'); return; }
+        const it = records.purchases.find(x => x.id === id);
+        if (!it) return;
+        const a = accounts[String(id)];
+        accEditId = id;
+        accQtyTouched = !!a;
+        document.getElementById('acc-sub').innerText = `${it.shape} — ${it.material} | ${it.dimensions} | ${it.actualQty !== undefined ? it.actualQty + ' ' + unitLabel(it.unit || shapeUnit(it.shape)) : ''}`;
+        const known = {};
+        Object.values(accounts).forEach(x => { if (x && x.supplier) known[x.supplier] = 1; });
+        document.getElementById('acc-suppliers').innerHTML = Object.keys(known).map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
+        document.getElementById('acc-supplier').value = a ? a.supplier : '';
+        document.getElementById('acc-invoice').value = a ? a.invoiceNo : '';
+        document.getElementById('acc-basis').value = a ? a.basis : (shapeUnit(it.shape) === 'm' ? 'm' : 'pc');
+        document.getElementById('acc-weight').value = a && a.realWeight ? a.realWeight : '';
+        document.getElementById('acc-billed').value = a ? a.billedQty : '';
+        document.getElementById('acc-unit').value = a ? a.unitPrice : '';
+        document.getElementById('acc-notes').value = a ? a.notes : '';
+        document.getElementById('acc-err').innerText = '';
+        accAutoQty(!a);
+        accCalc();
+        document.getElementById('acc-modal').style.display = 'flex';
+    }
+    function closeAccEdit() { accEditId = null; const m = document.getElementById('acc-modal'); if (m) m.style.display = 'none'; }
+    function accAutoQty(basisChanged) {
+        const it = records.purchases.find(x => x.id === accEditId);
+        const basis = document.getElementById('acc-basis').value;
+        document.getElementById('acc-qty-label').innerText = `الكمية المحاسب عليها (${BASIS_LABEL[basis]}):`;
+        document.getElementById('acc-price-label').innerText = `السعر الواحد (جنيه لكل ${BASIS_LABEL[basis]}):`;
+        if (basisChanged) accQtyTouched = false;
+        if (!accQtyTouched && it) {
+            let q = '';
+            if (basis === 'kg') q = document.getElementById('acc-weight').value;
+            else if ((it.unit || shapeUnit(it.shape)) === basis && it.actualQty !== undefined) q = String(it.actualQty);
+            document.getElementById('acc-billed').value = q;
+        }
+        accCalc();
+    }
+    function accCalc() {
+        const q = parseFloat(document.getElementById('acc-billed').value) || 0;
+        const u = parseFloat(document.getElementById('acc-unit').value) || 0;
+        document.getElementById('acc-total').innerText = (q > 0 && u > 0) ? `الإجمالي: ${fmtMoney(q * u)} جنيه` : 'الإجمالي: —';
+    }
+    async function saveAccEdit() {
+        if (!canWriteAccounts()) { alert('ليس لديك صلاحية التعديل في الحسابات.'); return; }
+        const it = records.purchases.find(x => x.id === accEditId);
+        if (!it) { closeAccEdit(); return; }
+        const q = parseFloat(document.getElementById('acc-billed').value) || 0;
+        const u = parseFloat(document.getElementById('acc-unit').value) || 0;
+        const err = document.getElementById('acc-err');
+        if (!(u > 0)) { err.innerText = 'أدخل السعر الواحد.'; return; }
+        if (!(q > 0)) { err.innerText = 'أدخل الكمية المحاسب عليها (كيلو/متر/قطعة).'; return; }
+        const rec = sanitizeAccount({
+            basis: document.getElementById('acc-basis').value, unitPrice: u, billedQty: q, total: Math.round(q * u * 100) / 100,
+            realWeight: parseFloat(document.getElementById('acc-weight').value) || 0,
+            supplier: document.getElementById('acc-supplier').value.trim(), invoiceNo: document.getElementById('acc-invoice').value.trim(),
+            notes: document.getElementById('acc-notes').value.trim(), by: session.email || '', at: new Date().toISOString()
+        });
+        accounts[String(it.id)] = rec;
+        queueOp(`accounts/${it.id}`, rec);
+        queueLog('pricing', `تسعير: ${it.shape} - ${it.material} | ${it.dimensions} | ${fmtMoney(rec.total)} جنيه (${rec.supplier || 'بدون مورد'} ${rec.invoiceNo})`);
+        closeAccEdit();
+        renderAccounts();
+        await saveAndSyncAll(false);
+    }
+    async function deleteAccount(id) {
+        if (!canFullAccounts()) { alert('مسح التسعير متاح لصاحب التحكم الكامل فقط.'); return; }
+        if (!confirm('مسح تسعير هذه العملية؟')) return;
+        delete accounts[String(id)];
+        queueOp(`accounts/${id}`, null);
+        queueLog('pricing_delete', `مسح تسعير عملية شراء رقم ${id}`);
+        renderAccounts();
+        await saveAndSyncAll(false);
+    }
+    function exportAccountsCsv() {
+        if (!canReadAccounts()) return;
+        const rows = records.purchases.filter(r => r.accepted !== false).sort((x, y) => purchaseSortKey(y).localeCompare(purchaseSortKey(x)));
+        if (!rows.length) { alert('لا توجد مشتريات لتصديرها.'); return; }
+        let csv = "﻿الخامة,مقاس الخامة,نوع الخامة,الكمية الفعلية,الوحدة,الفرق في الوزن,اجمالى السعر الفعلى للشراء,السعر الواحد,المورد,رقم الفاتورة,تحديد نوع السعر,الوزن الحقيقي بالكيلو,تاريخ الوصول,ملاحظات على الفاتورة\n";
+        rows.forEach(it => {
+            const a = accounts[String(it.id)];
+            const diff = (a && a.realWeight) ? (a.realWeight - (parseFloat(it.weight) || 0)).toFixed(2) : '';
+            csv += [it.shape, it.dimensions, it.material, it.actualQty === undefined ? '' : it.actualQty, unitLabel(it.unit || shapeUnit(it.shape)), diff,
+                a ? a.total : '', a ? a.unitPrice : '', a ? a.supplier : '', a ? a.invoiceNo : '', a ? BASIS_LABEL[a.basis] : '', a && a.realWeight ? a.realWeight : '',
+                it.arrivalDate || it.purchaseDate || '', a ? a.notes : ''].map(csvCell).join(',') + "\n";
+        });
+        downloadFileContent(csv, 'text/csv;charset=utf-8;', 'حسابات_المشتريات_سوبرباك.csv');
     }
 
     // ============================================================
@@ -2537,6 +2807,7 @@
         if (confirm(`هل أنت متأكد من حذف هذا البند؟\n${item.shape} - ${item.material}`)) {
             records[col] = list.filter(x => x.id !== id);
             queueOp(`${col}/${id}`, null);
+            if (col === 'purchases' && accounts[String(id)] && canFullAccounts()) { delete accounts[String(id)]; queueOp(`accounts/${id}`, null); }
             queueLog(col === 'purchases' ? 'delete_purchase' : 'delete_shortage',
                 `حذف: ${item.shape} - ${item.material} | ${item.dimensions} | العدد ${item.qty}`);
             renderRecords();
