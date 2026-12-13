@@ -493,6 +493,19 @@
         .rep-wrap { overflow-x:auto; }
         .ex-row { display:flex; gap:6px; margin-bottom:6px; }
         .ex-row input { min-width:0; }
+        .unit-big { font-size:1.4rem; font-weight:800; color:var(--primary); white-space:nowrap; padding:0 8px; align-self:center; }
+        .combo { position:relative; }
+        .combo-list { display:none; position:absolute; left:0; right:0; top:100%; z-index:60; max-height:260px; overflow:auto; background:#fff; border:1px solid #c5d0db; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.18); }
+        .combo-list .ci { padding:9px 12px; cursor:pointer; border-bottom:1px solid #eef2f6; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+        .combo-list .ci:hover, .combo-list .ci.hl { background:#e8f1fb; }
+        .combo-list .ci small { color:#5a6b7b; }
+        .combo-list .ci .x { color:#b3362a; font-weight:800; padding:2px 8px; }
+        .date-filter { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+        .date-filter label { display:flex; align-items:center; gap:6px; font-size:.85rem; font-weight:700; }
+        .date-filter input { width:auto; }
+        .acc-formbox { border:2px solid var(--primary); border-radius:10px; padding:12px; margin:10px 0; background:#f6faff; }
+        .std-box { border:1px dashed var(--primary); border-radius:10px; padding:10px; margin:0 0 12px; background:#f6faff; }
+        .std-box .btn { margin-top:6px; }
         .filter-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }
         .rep-table.pv th { background:#3d6b2e; color:#fff; white-space:nowrap; }
         .rep-table.pv td.n { white-space:nowrap; }
@@ -623,6 +636,12 @@
 
             <div id="validation-error-box" class="error-box"></div>
 
+            <div class="std-box">
+                <label style="font-weight:800;">📋 الاستندرات (أصناف جاهزة): اكتب حروفاً من الاسم لاختياره، أو اكتب اسماً جديداً ثم اضغط «إضافة إلى قائمة الاستندر»</label>
+                <div class="combo"><input type="text" id="std-input" autocomplete="off" placeholder="مثال: بلتة روتارى" oninput="stdSearch()" onfocus="stdSearch()" onblur="setTimeout(stdHide,180)" onkeydown="stdKey(event)"><div id="std-list" class="combo-list"></div></div>
+                <button type="button" class="btn btn-ghost" onclick="stdSaveCurrent()">➕ إضافة إلى قائمة الاستندر</button>
+            </div>
+
             <div class="form-grid">
                 <div class="form-group">
                     <label id="date-label">تاريخ تسجيل النقص:</label>
@@ -650,6 +669,8 @@
             <div class="dim-title">الأبعاد</div>
             <div id="dimensions-container" class="dim-grid"></div>
 
+            <div class="form-group"><label>ملاحظات (اختياري):</label><input type="text" id="item-note" maxlength="200" placeholder="أي ملاحظة على الصنف"></div>
+
             <div class="weight-preview" id="live-weight-box">
                 الوزن التقريبي: 0.00 كجم
             </div>
@@ -669,6 +690,10 @@
                 <input type="text" id="records-search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث بالخامة أو الشكل أو المقاس أو اسم المسجّل..." oninput="onSearchInput()" aria-label="بحث في القائمة">
                 <button type="button" id="search-clear" class="search-clear" onclick="clearSearch()" style="display:none;" aria-label="مسح البحث">✕</button>
             </div>
+            <div class="date-filter"><span id="rec-date-lbl" style="font-weight:700;">📅 تاريخ تسجيل النقص:</span>
+                <label>من <input type="date" id="rec-from" onchange="onDateFilter()"></label>
+                <label>إلى <input type="date" id="rec-to" onchange="onDateFilter()"></label>
+                <button type="button" class="btn btn-ghost" id="rec-date-clear" style="display:none;" onclick="clearDateFilter()">مسح التاريخ</button></div>
             <div id="family-chips" class="chips"></div>
             <div id="records-summary" class="summary"></div>
             <div id="records-list"></div>
@@ -680,6 +705,31 @@
                 <button class="btn btn-ghost" onclick="exportAccountsCsv()">تصدير Excel</button>
             </div>
             <p class="helper-note" style="margin:0;">كل صنف يظهر مرة واحدة مع <b>آخر عملية شراء</b> في الأعلى وتاريخ الشراء السابق تحتها. الحسابات للمشتريات المقبولة فقط.</p>
+            <div id="acc-form" class="acc-formbox" style="display:none;">
+                <h4 style="margin:0 0 8px;color:var(--primary);">💰 تسعير عملية شراء</h4>
+                <div class="form-group combo"><label>الصنف المراد تسعيره (اكتب حروفاً من الخامة أو الشكل أو المقاس):</label>
+                    <input type="text" id="acc-item-input" autocomplete="off" placeholder="🔍 ابحث عن الصنف..." oninput="accItemSearch()" onfocus="accItemSearch()" onblur="setTimeout(accItemHide,180)">
+                    <div id="acc-item-list" class="combo-list"></div></div>
+                <div class="recv-sub" id="acc-sub">اختر الصنف من الخانة أعلاه، أو اضغط «تسعير» على أي صنف في القائمة بالأسفل.</div>
+                <div class="form-grid">
+                    <div class="form-group combo"><label>المورد (مطلوب) — اكتب حروفاً من الاسم:</label>
+                        <div class="ex-row"><input type="text" id="acc-sup-input" autocomplete="off" placeholder="🔍 ابحث واختر المورد..." oninput="accSupSearch()" onfocus="accSupSearch()" onblur="setTimeout(accSupHide,180)" onkeydown="accSupKey(event)"><input type="hidden" id="acc-supplier"><button type="button" class="btn btn-ghost" onclick="refreshAccSuppliers()" title="تحديث القائمة">↻</button><a class="btn btn-ghost" href="../Sourcedata/" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap;">+ مورد جديد ↗</a></div>
+                        <div id="acc-sup-list" class="combo-list"></div></div>
+                    <div class="form-group"><label>رقم الفاتورة (مطلوب):</label><input type="text" id="acc-invoice" maxlength="60"></div>
+                    <div class="form-group"><label>تحديد نوع السعر (مطلوب):</label>
+                        <select id="acc-basis" onchange="accAutoQty(true)"><option value="">— اختر كيلو / متر / قطعة —</option><option value="kg">كيلو</option><option value="m">متر</option><option value="pc">قطعة</option></select></div>
+                    <div class="form-group" id="acc-qty-wrap" style="display:none;"><label id="acc-qty-label">الكمية المحاسب عليها:</label><input type="number" id="acc-billed" step="any" min="0" inputmode="decimal" oninput="accQtyTouched=true; accCalc()"></div>
+                    <div class="form-group"><label id="acc-price-label">السعر الواحد (مطلوب):</label><input type="number" id="acc-unit" step="any" min="0" inputmode="decimal" oninput="accCalc()"></div>
+                </div>
+                <div class="acc-total" id="acc-total">الإجمالي: —</div>
+                <div class="form-group"><label>ملاحظات على الفاتورة:</label><input type="text" id="acc-notes" maxlength="300"></div>
+                <div id="acc-err" class="recv-warn"></div>
+                <div class="btn-row">
+                    <button class="btn btn-primary" onclick="saveAccEdit()">💾 حفظ التسعير</button>
+                    <button class="btn btn-ghost" onclick="accOpenInvoice()">🧾 الخصم والإضافة للفاتورة</button>
+                    <button class="btn btn-secondary" onclick="closeAccEdit()">مسح الحقول</button>
+                </div>
+            </div>
             <div class="search-row">
                 <svg class="search-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
                 <input type="text" id="acc-search" inputmode="search" autocomplete="off" placeholder="ابحث بالخامة أو الشكل أو المقاس أو المورد أو رقم الفاتورة..." oninput="accState.q=this.value; renderAccounts()">
@@ -835,26 +885,6 @@
 
 
 
-<div id="acc-modal" class="recv-overlay" onclick="if(event.target===this)closeAccEdit()">
-    <div class="recv-box">
-        <h3>تسعير عملية شراء</h3>
-        <div class="recv-sub" id="acc-sub"></div>
-        <div class="form-group"><label>المورد (مطلوب):</label><input type="text" id="acc-sup-search" autocomplete="off" placeholder="🔍 اكتب حروفاً من اسم المورد للبحث..." oninput="fillAccSuppliers(document.getElementById('acc-supplier').value, true)" style="margin-bottom:6px;"><div class="ex-row"><select id="acc-supplier"></select><button type="button" class="btn btn-ghost" onclick="refreshAccSuppliers()" title="تحديث القائمة">↻</button><a class="btn btn-ghost" href="../Sourcedata/" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap;">+ مورد جديد ↗</a></div></div>
-        <div class="form-group"><label>رقم الفاتورة (مطلوب):</label><input type="text" id="acc-invoice" required maxlength="60"></div>
-        <div class="form-group"><label>تحديد نوع السعر (مطلوب):</label>
-            <select id="acc-basis" onchange="accAutoQty(true)"><option value="">— اختر كيلو / متر / قطعة —</option><option value="kg">كيلو</option><option value="m">متر</option><option value="pc">قطعة</option></select></div>
-        <div class="form-group" id="acc-qty-wrap" style="display:none;"><label id="acc-qty-label">الكمية المحاسب عليها:</label><input type="number" id="acc-billed" step="any" min="0" inputmode="decimal" oninput="accQtyTouched=true; accCalc()"></div>
-        <div class="form-group"><label id="acc-price-label">السعر الواحد (مطلوب):</label><input type="number" id="acc-unit" step="any" min="0" inputmode="decimal" oninput="accCalc()"></div>
-        <div class="acc-total" id="acc-total">الإجمالي: —</div>
-        <div class="form-group"><label>ملاحظات على الفاتورة:</label><input type="text" id="acc-notes" maxlength="300"></div>
-        <div id="acc-err" class="recv-warn"></div>
-        <div class="btn-row">
-            <button class="btn btn-primary" onclick="saveAccEdit()">حفظ</button>
-            <button class="btn btn-secondary" onclick="closeAccEdit()">إلغاء</button>
-        </div>
-    </div>
-</div>
-
 <div id="edit-modal" class="recv-overlay" onclick="if(event.target===this)closeEditRecord()">
     <div class="recv-box">
         <h3 id="ed-title">تعديل</h3>
@@ -866,11 +896,12 @@
         <div id="ed-dims" class="dim-grid"></div>
         <div class="form-group" id="ed-stars-wrap"><label>الأهمية والاستعجال:</label><div id="ed-stars" class="stars-input"></div></div>
         <div id="ed-purchase-wrap">
-            <div class="form-group"><label id="ed-actual-label">الكمية الفعلية المشتراة:</label><input type="number" id="ed-actual" step="any" min="0" inputmode="decimal"></div>
+            <div class="form-group"><label id="ed-actual-label">الكمية الفعلية المشتراة:</label><div class="ex-row"><input type="number" id="ed-actual" step="any" min="0" inputmode="decimal"><span id="ed-unit" class="unit-big"></span></div></div>
             <div class="form-group"><label>تاريخ الوصول:</label><input type="date" id="ed-arrival"></div>
             <label class="recv-check"><input type="checkbox" id="ed-good"><span><b>الخامة جيدة وصالحة للإنتاج</b><br><span style="font-size:.78rem;color:#5a6b7b;">بدون علامة تنتقل لتقرير «المرتجعات للمورد».</span></span></label>
             <div class="form-group"><label>ملاحظات:</label><input type="text" id="ed-note" maxlength="200"></div>
         </div>
+        <div class="form-group"><label>ملاحظات:</label><input type="text" id="ed-snote" maxlength="200"></div>
         <div id="ed-err" class="recv-warn"></div>
         <div class="btn-row">
             <button class="btn btn-primary" onclick="saveEditRecord()">حفظ التعديل</button>
@@ -927,7 +958,7 @@
         <div class="recv-sub" id="recv-sub"></div>
         <div class="form-group">
             <label id="recv-qty-label">الكمية الفعلية المشتراة:</label>
-            <input type="number" id="recv-qty" min="0" step="any" inputmode="decimal">
+            <div class="ex-row"><input type="number" id="recv-qty" min="0" step="any" inputmode="decimal"><span id="recv-unit" class="unit-big"></span></div>
         </div>
         <div class="form-group">
             <label>تاريخ الوصول:</label>
@@ -1566,6 +1597,7 @@
         if (item.receivedBy) out.receivedBy = String(item.receivedBy);
         if (item.receivedAt) out.receivedAt = String(item.receivedAt);
         if (item.receiveNote) out.receiveNote = String(item.receiveNote).slice(0, 200);
+        if (item.note) out.note = String(item.note).slice(0, 200);
         if (item.editedBy) out.editedBy = String(item.editedBy);
         if (item.editedAt) out.editedAt = String(item.editedAt);
         return out;
@@ -1580,6 +1612,7 @@
             localStorage.setItem('ws_accounts_v1', JSON.stringify(accounts));
             localStorage.setItem('ws_invoices_v1', JSON.stringify(invoices));
             localStorage.setItem('ws_suppliers_v1', JSON.stringify(suppliers));
+            localStorage.setItem('ws_standards_v1', JSON.stringify(standards));
             localStorage.setItem('ws_supplier_lists_v1', JSON.stringify(supplierLists));
             localStorage.setItem(STORAGE_KEYS.lastLocalSyncTs, String(lastLocalEditTime));
         } catch (e) {
@@ -1865,6 +1898,7 @@
             shapes: Object.assign({}, c.shapes),
             materials: Object.assign({}, c.materials),
             shapeUnits: Object.assign({}, c.shapeUnits),
+            standards: Object.assign({}, c.standards),
             accounts: Object.assign({}, c.accounts)
         };
         // نعيد تطبيق التعديلات المعلقة فوق نسخة السيرفر حتى لا تختفي
@@ -1890,6 +1924,9 @@
         const newUnits = {};
         Object.keys(maps.shapeUnits).forEach(k => { const v = maps.shapeUnits[k]; const dk = decKey(k); if (dk.charAt(0) === '~' ? (v === 'u' || v === 'o') : (v === 'm' || v === 'pc')) newUnits[dk] = v; });
         shapeUnits = newUnits;
+        const newStd = {};
+        Object.keys(maps.standards).forEach(k => { const s = sanitizeStandard(maps.standards[k]); if (s) newStd[k] = s; });
+        standards = newStd;
         const newAcc = {}, newInv = {};
         if (canReadAccounts()) Object.keys(maps.accounts).forEach(k => {
             const v = maps.accounts[k];
@@ -1953,14 +1990,14 @@
             }
 
             setSyncStatus('جاري التحديث من السيرفر...');
-            const names = ['shortages', 'purchases', 'shapes', 'materials', 'shapeUnits'];
+            const names = ['shortages', 'purchases', 'shapes', 'materials', 'shapeUnits', 'standards'];
             if (canReadAccounts()) names.push('accounts');
             const responses = await Promise.all(names.map(n => dbRequest('GET', n)));
             for (const r of responses) {
                 if (!r.ok) throw new HttpError(r.status);
             }
             const parts = await Promise.all(responses.map(readJson));
-            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {}, shapeUnits: parts[4] || {}, accounts: parts[5] || {} };
+            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {}, shapeUnits: parts[4] || {}, standards: parts[5] || {}, accounts: parts[6] || {} };
 
             maybeReconcileLocal(cloud.shortages, cloud.purchases);
             applyCloudSnapshot(cloud);
@@ -2515,6 +2552,100 @@
         if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
     }
 
+    // ============================================================
+    //  الاستندرات — أصناف جاهزة (شكل + أبعاد + ملاحظة) يضيفها ويعدلها كل المستخدمين
+    // ============================================================
+    function sanitizeStandard(v) {
+        if (!v || typeof v !== 'object') return null;
+        const name = String(v.name || '').trim().slice(0, 100);
+        const shape = String(v.shape || '');
+        if (!name || !shape) return null;
+        const dims = (Array.isArray(v.dims) ? v.dims : Object.values(v.dims || {}))
+            .filter(d => d && typeof d === 'object')
+            .map(d => ({ name: String(d.name || ''), value: Number(d.value) || 0, unit: ALLOWED_UNITS.includes(d.unit) ? d.unit : 'mm' }))
+            .filter(d => d.name);
+        const out = { name, shape, dims };
+        if (v.note) out.note = String(v.note).slice(0, 200);
+        if (v.by) out.by = String(v.by);
+        if (v.at) out.at = String(v.at);
+        return out;
+    }
+    let stdFirst = null;
+    function stdMatches() {
+        const box = document.getElementById('std-input');
+        const tokens = normalizeAr(box ? box.value : '').split(' ').filter(Boolean);
+        return Object.keys(standards).sort((a, b) => standards[a].name.localeCompare(standards[b].name, 'ar'))
+            .filter(k => tokens.every(t => normalizeAr(standards[k].name).includes(t)));
+    }
+    function stdSearch() {
+        const list = document.getElementById('std-list');
+        if (!list) return;
+        const ks = stdMatches();
+        stdFirst = ks.length ? ks[0] : null;
+        const total = Object.keys(standards).length;
+        list.innerHTML = ks.slice(0, 40).map(k => `<div class="ci" onmousedown="stdPick('${k}')"><span>${escapeHtml(standards[k].name)} <small>${escapeHtml(standards[k].shape)}</small></span><span class="x" title="حذف من القائمة" onmousedown="event.stopPropagation(); stdDelete('${k}')">✕</span></div>`).join('')
+            || `<div class="ci"><small>${total ? 'لا يوجد استندر بهذا الاسم — لحفظه جديداً املأ الشكل والأبعاد ثم اضغط «إضافة إلى قائمة الاستندر»' : 'القائمة فارغة — سجّل أول استندر بالضغط على «إضافة إلى قائمة الاستندر»'}</small></div>`;
+        list.style.display = 'block';
+    }
+    function stdHide() { const l = document.getElementById('std-list'); if (l) l.style.display = 'none'; }
+    function stdKey(e) { if (e.key === 'Enter') { e.preventDefault(); if (stdFirst) stdPick(stdFirst); } }
+    function stdPick(key) {
+        const s = standards[key];
+        if (!s) return;
+        document.getElementById('std-input').value = s.name;
+        if (!shapes[s.shape]) { alert(`الشكل «${s.shape}» غير موجود حالياً في قائمة الأشكال.`); stdHide(); return; }
+        document.getElementById('shape-select').value = s.shape;
+        renderDimensionInputs();
+        const pickUnits = document.querySelectorAll('.dim-unit');
+        document.querySelectorAll('.dim-val').forEach((inp, i) => {
+            const d = s.dims.find(x => x.name === inp.getAttribute('data-name'));
+            if (!d) return;
+            inp.value = String(d.value);
+            if (pickUnits[i]) pickUnits[i].value = d.unit;
+        });
+        document.getElementById('item-date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('item-note').value = s.note || '';
+        document.getElementById('material-select').value = '';
+        document.getElementById('item-qty').value = '';
+        updateLiveWeight();
+        stdHide();
+    }
+    async function stdSaveCurrent() {
+        const name = document.getElementById('std-input').value.trim();
+        if (!name) { alert('اكتب اسماً للاستندر في الخانة أولاً.'); document.getElementById('std-input').focus(); return; }
+        const shape = document.getElementById('shape-select').value;
+        if (!shape || !shapes[shape]) { alert('اختر الشكل الهندسي أولاً.'); return; }
+        const dims = [];
+        const inputs = document.querySelectorAll('.dim-val'), unitEls = document.querySelectorAll('.dim-unit');
+        for (let i = 0; i < inputs.length; i++) {
+            const inp = inputs[i];
+            const v = parseFloat(inp.value);
+            if (!(v > 0)) { alert(`أدخل بُعد «${inp.getAttribute('data-name')}» أولاً (أكبر من صفر).`); inp.focus(); return; }
+            dims.push({ name: inp.getAttribute('data-name'), value: v, unit: unitEls[i] ? unitEls[i].value : 'mm' });
+        }
+        const note = document.getElementById('item-note').value.trim();
+        const nn = normalizeAr(name);
+        let key = Object.keys(standards).find(k => normalizeAr(standards[k].name) === nn);
+        if (key && !confirm(`يوجد استندر بنفس الاسم «${standards[key].name}». هل تريد استبداله بالقيم الحالية؟`)) return;
+        if (!key) key = 'std_' + newId();
+        const rec = sanitizeStandard({ name, shape, dims, note, by: session.email || '', at: new Date().toISOString() });
+        standards[key] = rec;
+        queueOp(`standards/${key}`, rec);
+        queueLog('standard_save', `استندر: ${name} | ${shape}`);
+        await saveAndSyncAll(false);
+        alert(`تم حفظ الاستندر «${name}» في القائمة.`);
+    }
+    async function stdDelete(key) {
+        const s = standards[key];
+        if (!s) return;
+        if (!confirm(`حذف الاستندر «${s.name}» من القائمة؟`)) return;
+        delete standards[key];
+        queueOp(`standards/${key}`, null);
+        queueLog('standard_delete', `حذف استندر: ${s.name}`);
+        stdSearch();
+        await saveAndSyncAll(false);
+    }
+
     async function addRecord() {
         if (currentTab !== 'shortages') {
             return;
@@ -2560,6 +2691,8 @@
             createdAt: new Date().toISOString(),
             stars: formStars
         };
+        const noteEl = document.getElementById('item-note');
+        if (noteEl && noteEl.value.trim()) newRecord.note = noteEl.value.trim().slice(0, 200);
 
         records.shortages.unshift(newRecord);
         queueOp(`shortages/${newRecord.id}`, sanitizeRecord(newRecord));
@@ -2568,6 +2701,8 @@
         await saveAndSyncAll(false);
         
         document.querySelectorAll('.dim-val').forEach(input => input.value = '');
+        if (noteEl) noteEl.value = '';
+        const stdEl = document.getElementById('std-input'); if (stdEl) stdEl.value = '';
         formStars = 3; renderFormStars();
         updateLiveWeight();
     }
@@ -2580,6 +2715,7 @@
         const u = shapeUnit(item.shape);
         document.getElementById('recv-sub').innerText = `${item.shape} — ${item.material} | ${item.dimensions} | المطلوب: ${item.qty}`;
         document.getElementById('recv-qty-label').innerText = `الكمية الفعلية المشتراة (بوحدة: ${unitLabel(u)}):`;
+        document.getElementById('recv-unit').innerText = unitLabel(u);
         document.getElementById('recv-qty').value = '';
         document.getElementById('recv-date').value = new Date().toISOString().split('T')[0];
         document.getElementById('recv-good').checked = false;
@@ -2643,6 +2779,7 @@
         itemTypes: ["كهرباء", "ميكانيكا", "تصنيع ورشة", "خامات", "خامات /ميكانيكا", "ميكانيكا/ورشة", "قطع غيار سيارات", "كمبيوتر", "اخرى", "ورش عمليات خارجية", "مواصلات", "سيارات و تفويل", "شركة الكهرباء"]
     };
     let suppliers = safeJsonParse(localStorage.getItem('ws_suppliers_v1'), null) || {};
+    let standards = safeJsonParse(localStorage.getItem('ws_standards_v1'), null) || {};
     let supplierLists = safeJsonParse(localStorage.getItem('ws_supplier_lists_v1'), null) || {};
     if (typeof suppliers !== 'object' || Array.isArray(suppliers)) suppliers = {};
     if (typeof supplierLists !== 'object' || Array.isArray(supplierLists)) supplierLists = {};
@@ -2900,28 +3037,6 @@
         rows.forEach(x => { csv += [x.name, x.place, x.address, x.phone, x.phone2, x.itemType, x.description, SYM[x.dealing], x.notes, x.tax, x.accountStatus, x.checkName, x.mapUrl].map(csvCell).join(',') + "\n"; });
         downloadFileContent(csv, 'text/csv;charset=utf-8;', 'الموردين_سوبرباك.csv');
     }
-    async function refreshAccSuppliers() {
-        const cur = document.getElementById('acc-supplier').value;
-        try { await pullShared(true); } catch (e) {}
-        fillAccSuppliers(cur);
-    }
-    function fillAccSuppliers(selectedId, fromSearch) {
-        const sel = document.getElementById('acc-supplier');
-        if (!sel) return;
-        const box = document.getElementById('acc-sup-search');
-        if (box && !fromSearch) box.value = '';
-        const tokens = normalizeAr(box ? box.value : '').split(' ').filter(Boolean);
-        const all = Object.keys(suppliers).sort((a, b) => suppliers[a].name.localeCompare(suppliers[b].name, 'ar'));
-        const ids = tokens.length ? all.filter(id => id === selectedId || tokens.every(t => normalizeAr(suppliers[id].name).includes(t))) : all;
-        if (tokens.length) {
-            const hits = ids.filter(id => id !== selectedId || tokens.every(t => normalizeAr(suppliers[id].name).includes(t)));
-            if (hits.length === 1) selectedId = hits[0];
-        }
-        sel.innerHTML = `<option value="">${all.length ? (ids.length ? '— اختر المورد —' : 'لا يوجد مورد مطابق') : 'لا يوجد موردين — أضف مورداً'}</option>` +
-            ids.map(id => `<option value="${id}" ${id === selectedId ? 'selected' : ''}>${escapeHtml(suppliers[id].name)}${suppliers[id].dealing === 'no' ? ' (متوقف)' : ''}</option>`).join('');
-        if (selectedId) sel.value = selectedId;
-    }
-
     // ============================================================
     //  الحسابات (أسعار المشتريات) — صلاحيات حسب الإيميل (نفس قواعد Firebase)
     // ============================================================
@@ -3017,6 +3132,7 @@
         const box = document.getElementById('acc-list');
         if (!box) return;
         if (!canReadAccounts()) { box.innerHTML = '<div class="empty">ليس لديك صلاحية الدخول إلى الحسابات.</div>'; return; }
+        const accF = document.getElementById('acc-form'); if (accF) accF.style.display = canWriteAccounts() ? '' : 'none';
         const clr = document.getElementById('acc-clear');
         if (clr) clr.style.display = (accState.q || accState.f !== 'all') ? '' : 'none';
         const r = buildAccParts();
@@ -3076,6 +3192,7 @@
         renderEdDims(sh, edDimValues());
         const lbl = document.getElementById('ed-actual-label');
         if (lbl) lbl.innerText = `الكمية الفعلية المشتراة (بوحدة: ${unitLabel(shapeUnit(sh))}):`;
+        const ub = document.getElementById('ed-unit'); if (ub) ub.innerText = unitLabel(shapeUnit(sh));
     }
     function renderEdStars() {
         let h = '';
@@ -3108,6 +3225,7 @@
             document.getElementById('ed-good').checked = it.accepted !== false;
             document.getElementById('ed-note').value = it.receiveNote || '';
         } else renderEdStars();
+        document.getElementById('ed-snote').value = it.note || '';
         document.getElementById('ed-err').innerText = '';
         onEdShapeChange();
         document.getElementById('edit-modal').style.display = 'flex';
@@ -3166,6 +3284,8 @@
             if (it.accepted !== undefined || actual !== undefined) it.accepted = good;
             if (note) it.receiveNote = note; else delete it.receiveNote;
         }
+        const snote = document.getElementById('ed-snote').value.trim();
+        if (snote) it.note = snote.slice(0, 200); else delete it.note;
         it.editedBy = session.email || '';
         it.editedAt = new Date().toISOString();
         queueOp(`${col}/${it.id}`, sanitizeRecord(it));
@@ -3244,7 +3364,7 @@
         const list = buildInvoiceList();
         const key = invoiceKey(supplier, invoiceNo);
         const g = list.find(x => x.key === key);
-        if (!g) return;
+        if (!g) { alert('لا توجد فاتورة بهذا الرقم لهذا المورد بعد — سعّر صنفاً عليها أولاً.'); return; }
         invEdit = { key, supplier: g.supplier, invoiceNo: g.invoiceNo, subtotal: g.subtotal };
         const inv = g.inv;
         document.getElementById('inv-sub').innerText = `${g.supplier || 'بدون مورد'} — فاتورة ${g.invoiceNo} — إجمالي الأصناف ${fmtMoney(g.subtotal)} جنيه (${g.lines.length} صنف)`;
@@ -3586,27 +3706,115 @@
     }
 
     let accEditId = null, accQtyTouched = false;
+    function accItemLabel(it) { return `${it.shape} ${it.material} — ${it.dimensions}`; }
+    function accItemSearch() {
+        const box = document.getElementById('acc-item-input'), list = document.getElementById('acc-item-list');
+        if (!box || !list) return;
+        const tokens = normalizeAr(box.value).split(' ').filter(Boolean);
+        let rows = records.purchases.filter(r => r.accepted !== false);
+        if (tokens.length) rows = rows.filter(r => { const hay = normalizeAr([r.shape, r.material, r.dimensions, r.arrivalDate].join(' ')); return tokens.every(t => hay.includes(t)); });
+        rows.sort((x, y) => purchaseSortKey(y).localeCompare(purchaseSortKey(x)));
+        const shown = rows.slice(0, 40);
+        list.innerHTML = shown.length
+            ? shown.map(r => { const a = accounts[String(r.id)]; return `<div class="ci" onmousedown="accItemPick(${Number(r.id)})"><span>${escapeHtml(r.shape)} ${escapeHtml(r.material)} — ${escapeHtml(r.dimensions)}<br><small>${escapeHtml(qtyTxt(r))} • وصل ${escapeHtml(r.arrivalDate || r.purchaseDate || r.date || '')}</small></span><small>${a ? '✔ مسعّر' : 'غير مسعّر'}</small></div>`; }).join('') + (rows.length > 40 ? '<div class="ci"><small>… اكتب أكثر لتضييق النتائج</small></div>' : '')
+            : '<div class="ci"><small>لا توجد أصناف مطابقة</small></div>';
+        list.style.display = 'block';
+    }
+    function accItemHide() { const l = document.getElementById('acc-item-list'); if (l) l.style.display = 'none'; }
+    function accItemPick(id) { openAccEdit(id); }
+
+    function accSupMatches() {
+        const box = document.getElementById('acc-sup-input');
+        const tokens = normalizeAr(box ? box.value : '').split(' ').filter(Boolean);
+        return Object.keys(suppliers).sort((a, b) => suppliers[a].name.localeCompare(suppliers[b].name, 'ar'))
+            .filter(id => tokens.every(t => normalizeAr(suppliers[id].name).includes(t)));
+    }
+    function accSupSearch() {
+        const box = document.getElementById('acc-sup-input'), list = document.getElementById('acc-sup-list'), hid = document.getElementById('acc-supplier');
+        if (!box || !list) return;
+        if (hid.value && suppliers[hid.value] && suppliers[hid.value].name !== box.value) hid.value = '';
+        const ids = accSupMatches();
+        const total = Object.keys(suppliers).length;
+        list.innerHTML = ids.slice(0, 60).map(id => `<div class="ci" onmousedown="accSupPick('${id}')"><span>${escapeHtml(suppliers[id].name)}</span>${suppliers[id].dealing === 'no' ? '<small>متوقف</small>' : ''}</div>`).join('')
+            || `<div class="ci"><small>${total ? 'لا يوجد مورد مطابق' : 'لا يوجد موردين — أضف مورداً من «إدارة الموردين»'}</small></div>`;
+        list.style.display = 'block';
+    }
+    function accSupPick(id) {
+        if (!suppliers[id]) return;
+        document.getElementById('acc-supplier').value = id;
+        document.getElementById('acc-sup-input').value = suppliers[id].name;
+        accSupHideNow();
+    }
+    function accSupHideNow() { const l = document.getElementById('acc-sup-list'); if (l) l.style.display = 'none'; }
+    function accSupHide() {
+        accSupHideNow();
+        const hid = document.getElementById('acc-supplier'), box = document.getElementById('acc-sup-input');
+        if (hid && box && !hid.value && box.value.trim()) { const m = accSupMatches(); if (m.length === 1) accSupPick(m[0]); }
+    }
+    function accSupKey(e) {
+        if (e.key === 'Enter') { e.preventDefault(); const m = accSupMatches(); if (m.length) accSupPick(m[0]); }
+    }
+    async function refreshAccSuppliers() {
+        const cur = document.getElementById('acc-supplier').value;
+        try { await pullShared(true); } catch (e) {}
+        fillAccSuppliers(cur);
+    }
+    function fillAccSuppliers(selectedId) {
+        const hid = document.getElementById('acc-supplier'), box = document.getElementById('acc-sup-input');
+        if (!hid) return;
+        const ok = selectedId && suppliers[selectedId];
+        hid.value = ok ? selectedId : '';
+        if (box) box.value = ok ? suppliers[selectedId].name : '';
+        accSupHideNow();
+    }
+
     function openAccEdit(id) {
         if (!canWriteAccounts()) { alert('ليس لديك صلاحية التعديل في الحسابات.'); return; }
         const it = records.purchases.find(x => x.id === id);
         if (!it) return;
         const a = accounts[String(id)];
+        const prevSup = document.getElementById('acc-supplier').value, prevInv = document.getElementById('acc-invoice').value;
         accEditId = id;
         accQtyTouched = !!a;
-        document.getElementById('acc-sub').innerText = `${it.shape} — ${it.material} | ${it.dimensions} | ${it.actualQty !== undefined ? it.actualQty + ' ' + unitLabel(it.unit || shapeUnit(it.shape)) : ''}`;
-        let selId = a && a.supplierId && suppliers[a.supplierId] ? a.supplierId : (a ? (supplierByNormName(a.supplier) || '') : '');
+        document.getElementById('acc-item-input').value = accItemLabel(it);
+        document.getElementById('acc-sub').innerText = `${it.shape} — ${it.material} | ${it.dimensions} | ${it.actualQty !== undefined ? it.actualQty + ' ' + unitLabel(it.unit || shapeUnit(it.shape)) : ''}${a ? '  (مسعّر من قبل — تعديل)' : ''}`;
+        let selId = a && a.supplierId && suppliers[a.supplierId] ? a.supplierId : (a ? (supplierByNormName(a.supplier) || '') : prevSup);
         fillAccSuppliers(selId);
-        document.getElementById('acc-invoice').value = a ? a.invoiceNo : '';
+        document.getElementById('acc-invoice').value = a ? a.invoiceNo : prevInv;
         document.getElementById('acc-basis').value = a ? a.basis : '';
         document.getElementById('acc-billed').value = a ? a.billedQty : '';
         document.getElementById('acc-unit').value = a ? a.unitPrice : '';
         document.getElementById('acc-notes').value = a ? a.notes : '';
         document.getElementById('acc-err').innerText = '';
+        accItemHide();
         accAutoQty(false);
         accCalc();
-        document.getElementById('acc-modal').style.display = 'flex';
+        const f = document.getElementById('acc-form');
+        f.style.display = '';
+        if (f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    function closeAccEdit() { accEditId = null; const m = document.getElementById('acc-modal'); if (m) m.style.display = 'none'; }
+    function accReset(keepSupInv) {
+        accEditId = null;
+        const set = (i, v) => { const e = document.getElementById(i); if (e) e.value = v; };
+        set('acc-item-input', '');
+        const sub = document.getElementById('acc-sub'); if (sub) sub.innerText = 'اختر الصنف من الخانة أعلاه، أو اضغط «تسعير» على أي صنف في القائمة بالأسفل.';
+        if (!keepSupInv) { fillAccSuppliers(''); set('acc-invoice', ''); }
+        set('acc-basis', ''); set('acc-billed', ''); set('acc-unit', ''); set('acc-notes', '');
+        const er = document.getElementById('acc-err'); if (er) er.innerText = '';
+        accQtyTouched = false;
+        accAutoQty(false); accCalc();
+    }
+    function closeAccEdit() { accReset(false); }
+    async function accOpenInvoice() {
+        if (!canWriteAccounts()) { alert('ليس لديك صلاحية تعديل الفواتير.'); return; }
+        const err = document.getElementById('acc-err');
+        const supId = document.getElementById('acc-supplier').value, inv = document.getElementById('acc-invoice').value.trim();
+        if (!supId || !suppliers[supId]) { err.innerText = 'اختر المورد أولاً.'; return; }
+        if (!inv) { err.innerText = 'اكتب رقم الفاتورة أولاً.'; return; }
+        err.innerText = '';
+        if (accEditId) { const ok = await saveAccEdit(true); if (!ok) return; }
+        openInvoiceEdit(encodeURIComponent('s' + supId), encodeURIComponent(inv));
+    }
     function accAutoQty(basisChanged) {
         const it = records.purchases.find(x => x.id === accEditId);
         const basis = document.getElementById('acc-basis').value;
@@ -3627,20 +3835,20 @@
         const u = parseFloat(document.getElementById('acc-unit').value) || 0;
         document.getElementById('acc-total').innerText = (q > 0 && u > 0) ? `الإجمالي: ${fmtMoney(q * u)} جنيه` : 'الإجمالي: —';
     }
-    async function saveAccEdit() {
-        if (!canWriteAccounts()) { alert('ليس لديك صلاحية التعديل في الحسابات.'); return; }
+    async function saveAccEdit(stay) {
+        if (!canWriteAccounts()) { alert('ليس لديك صلاحية التعديل في الحسابات.'); return false; }
         const it = records.purchases.find(x => x.id === accEditId);
-        if (!it) { closeAccEdit(); return; }
+        if (!it) { document.getElementById('acc-err').innerText = 'اختر الصنف أولاً من خانة البحث بالأعلى.'; return false; }
         const q = parseFloat(document.getElementById('acc-billed').value) || 0;
         const u = parseFloat(document.getElementById('acc-unit').value) || 0;
         const basisV = document.getElementById('acc-basis').value;
         const err = document.getElementById('acc-err');
         const supId = document.getElementById('acc-supplier').value;
-        if (!supId || !suppliers[supId]) { err.innerText = 'اسم المورد مطلوب — اختره من القائمة، أو أضفه من «إدارة الموردين» ثم اضغط ↻.'; document.getElementById('acc-supplier').focus(); return; }
-        if (!document.getElementById('acc-invoice').value.trim()) { err.innerText = 'رقم الفاتورة مطلوب.'; document.getElementById('acc-invoice').focus(); return; }
-        if (!basisV) { err.innerText = 'تحديد نوع السعر مطلوب (كيلو / متر / قطعة).'; document.getElementById('acc-basis').focus(); return; }
-        if (!(q > 0)) { err.innerText = basisV === 'kg' ? 'الوزن الحقيقي بالكيلو مطلوب.' : `الكمية المحاسب عليها (${BASIS_LABEL[basisV]}) مطلوبة.`; document.getElementById('acc-billed').focus(); return; }
-        if (!(u > 0)) { err.innerText = 'السعر الواحد مطلوب (أكبر من الصفر).'; return; }
+        if (!supId || !suppliers[supId]) { err.innerText = 'اسم المورد مطلوب — اختره من القائمة، أو أضفه من «إدارة الموردين» ثم اضغط ↻.'; document.getElementById('acc-sup-input').focus(); return false; }
+        if (!document.getElementById('acc-invoice').value.trim()) { err.innerText = 'رقم الفاتورة مطلوب.'; document.getElementById('acc-invoice').focus(); return false; }
+        if (!basisV) { err.innerText = 'تحديد نوع السعر مطلوب (كيلو / متر / قطعة).'; document.getElementById('acc-basis').focus(); return false; }
+        if (!(q > 0)) { err.innerText = basisV === 'kg' ? 'الوزن الحقيقي بالكيلو مطلوب.' : `الكمية المحاسب عليها (${BASIS_LABEL[basisV]}) مطلوبة.`; document.getElementById('acc-billed').focus(); return false; }
+        if (!(u > 0)) { err.innerText = 'السعر الواحد مطلوب (أكبر من الصفر).'; return false; }
         const rec = sanitizeAccount({
             basis: document.getElementById('acc-basis').value, unitPrice: u, billedQty: q, total: Math.round(q * u * 100) / 100,
             realWeight: basisV === 'kg' ? q : 0,
@@ -3650,9 +3858,10 @@
         accounts[String(it.id)] = rec;
         queueOp(`accounts/${it.id}`, rec);
         queueLog('pricing', `تسعير: ${it.shape} - ${it.material} | ${it.dimensions} | ${fmtMoney(rec.total)} جنيه (${rec.supplier || 'بدون مورد'} ${rec.invoiceNo})`);
-        closeAccEdit();
+        if (!stay) accReset(true);
         renderAccounts();
         await saveAndSyncAll(false);
+        return true;
     }
     async function deleteAccount(id) {
         if (!canFullAccounts()) { alert('مسح التسعير متاح لصاحب التحكم الكامل فقط.'); return; }
@@ -3681,7 +3890,7 @@
     // ============================================================
     //  البحث والتصفية
     // ============================================================
-    const searchState = { shortages: { q: '', fam: 'all' }, purchases: { q: '', fam: 'all' }, returns: { q: '', fam: 'all' } };
+    const searchState = { shortages: { q: '', fam: 'all', from: '', to: '' }, purchases: { q: '', fam: 'all', from: '', to: '' }, returns: { q: '', fam: 'all', from: '', to: '' } };
 
     const FAMILY_META = {
         iron:      { label: 'حديد',     color: '#4b5663' },
@@ -3722,7 +3931,7 @@
         const dl = Array.isArray(it.dimensionsList) ? it.dimensionsList.map(d => `${d.name} ${d.value} ${d.unit}`).join(' ') : '';
         return normalizeAr([
             it.shape, it.material, it.dimensions, dl, it.qty, it.weight, it.date, it.purchaseDate,
-            displayName(it.createdBy), displayName(it.purchasedBy), displayName(it.receivedBy), it.actualQty, it.arrivalDate, it.receiveNote,
+            displayName(it.createdBy), displayName(it.purchasedBy), displayName(it.receivedBy), it.actualQty, it.arrivalDate, it.receiveNote, it.note,
             FAMILY_META[materialFamily(it.material)].label
         ].join(' '));
     }
@@ -3731,13 +3940,28 @@
         return normalizeAr(searchState[tab].q).split(' ').filter(Boolean);
     }
 
+    function recDateOf(it, tab) { return tab === 'shortages' ? (it.date || '') : (it.arrivalDate || it.purchaseDate || it.date || ''); }
     function filterByText(list, tab) {
+        const st = searchState[tab];
         const tokens = searchTokens(tab);
+        if (st.from) list = list.filter(it => recDateOf(it, tab) >= st.from);
+        if (st.to) list = list.filter(it => { const d = recDateOf(it, tab); return d && d <= st.to; });
         if (tokens.length === 0) return list;
         return list.filter(it => {
             const hay = recordHaystack(it);
             return tokens.every(t => hay.includes(t));
         });
+    }
+    function onDateFilter() {
+        const st = searchState[currentTab]; if (!st) return;
+        st.from = document.getElementById('rec-from').value || '';
+        st.to = document.getElementById('rec-to').value || '';
+        renderRecords();
+    }
+    function clearDateFilter() {
+        const st = searchState[currentTab]; if (!st) return;
+        st.from = ''; st.to = '';
+        renderRecords();
     }
 
     function getVisibleRecords(tab) {
@@ -3754,7 +3978,7 @@
         renderRecords();
     }
     function clearSearch() {
-        if (searchState[currentTab]) { searchState[currentTab].q = ''; searchState[currentTab].fam = 'all'; }
+        if (searchState[currentTab]) { searchState[currentTab].q = ''; searchState[currentTab].fam = 'all'; searchState[currentTab].from = ''; searchState[currentTab].to = ''; }
         const el = document.getElementById('records-search');
         if (el) { el.value = ''; if (typeof el.focus === 'function') el.focus(); }
         renderRecords();
@@ -3788,7 +4012,12 @@
         const searchEl = document.getElementById('records-search');
         if (searchEl && searchEl.value !== st.q) searchEl.value = st.q;
         const clearBtn = document.getElementById('search-clear');
-        if (clearBtn) clearBtn.style.display = (st.q || st.fam !== 'all') ? '' : 'none';
+        if (clearBtn) clearBtn.style.display = (st.q || st.fam !== 'all' || st.from || st.to) ? '' : 'none';
+        const rf = document.getElementById('rec-from'), rt = document.getElementById('rec-to');
+        if (rf && rf.value !== st.from) rf.value = st.from;
+        if (rt && rt.value !== st.to) rt.value = st.to;
+        const rl = document.getElementById('rec-date-lbl'); if (rl) rl.innerText = tab === 'shortages' ? '📅 تاريخ تسجيل النقص:' : '📅 تاريخ الوصول:';
+        const rdc = document.getElementById('rec-date-clear'); if (rdc) rdc.style.display = (st.from || st.to) ? '' : 'none';
 
         // شرائح نوع الخامة (الأعداد بعد البحث النصي)
         const textFiltered = filterByText(all, tab);
@@ -3808,7 +4037,7 @@
         const list = getVisibleRecords(tab);
         let totalW = 0;
         list.forEach(it => { totalW += parseFloat(it.weight) || 0; });
-        const filtered = !!(st.q.trim() || st.fam !== 'all');
+        const filtered = !!(st.q.trim() || st.fam !== 'all' || st.from || st.to);
         const sumEl = document.getElementById('records-summary');
         if (sumEl) {
             sumEl.style.display = all.length > 0 ? '' : 'none';
@@ -3828,7 +4057,7 @@
             return;
         }
         if (list.length === 0) {
-            const what = st.q.trim() ? `«${escapeHtml(st.q.trim())}»` : 'هذا النوع';
+            const what = st.q.trim() ? `«${escapeHtml(st.q.trim())}»` : (st.from || st.to ? 'هذه الفترة' : 'هذا النوع');
             listContainer.innerHTML = `<div class="empty">لا توجد نتائج مطابقة لـ ${what}.<br>جرّب كلمة أقصر أو امسح البحث.<br><button type="button" class="btn btn-ghost" onclick="clearSearch()">مسح البحث</button></div>`;
             return;
         }
@@ -3853,6 +4082,7 @@
                   + ((item.receivedBy || item.purchasedBy) ? `<span>استلمها <b>${escapeHtml(displayName(item.receivedBy || item.purchasedBy))}</b></span>` : '')
                   + (item.receiveNote ? `<span>ملاحظة <b>${escapeHtml(item.receiveNote)}</b></span>` : '');
             }
+            if (item.note) meta += `<span>ملاحظات <b>${escapeHtml(item.note)}</b></span>`;
             if (item.editedBy) meta += `<span>عُدّل بواسطة <b>${escapeHtml(displayName(item.editedBy))}</b></span>`;
             const stars = tab === 'shortages'
                 ? `<div class="rec-meta" style="margin-top:6px;align-items:center;">${starsHtml(item.stars || 0, item.id)}<span class="stars-lbl">${item.stars ? 'أهمية ' + Number(item.stars) + '/5' : 'بدون تقييم — اضغط لتحديد الأهمية'}</span></div>`
@@ -4366,7 +4596,7 @@
         return near.length === 1 ? near[0] : null;
     }
     const MIMP_COLS = {
-        shape: ['الخامة', 'الشكل'], size: ['مقاس الخامة'], material: ['نوع الخامة'], qtyText: ['الكمية المطلوبة'], arrivedFlag: ['حالة الوصول'],
+        note: ['ملاحظات'], shape: ['الخامة', 'الشكل'], size: ['مقاس الخامة'], material: ['نوع الخامة'], qtyText: ['الكمية المطلوبة'], arrivedFlag: ['حالة الوصول'],
         arrival: ['تاريخ الوصول'], d1v: ['DWtextbox'], d1u: ['Dipth/widU'], d2v: ['Ttextbox'], d2u: ['TichU'], d3v: ['Ltextbox'], d3u: ['lenU'], qv: ['Qtextbox'], qu: ['QuanU'],
         regDate: ['تاريخ التسجيل'], urgent: ['صنف مستعجل'], actual: ['العدد الفعلى للشراء'], actualUnit: ['الوحدة للعدد الفعلى'], quality: ['علامة الجودة'],
         recvNote: ['ملاحظات الاستلام'], unitPrice: ['السعر الواحد'], supplier: ['المورد'], invoice: ['رقم الفاتورة'], priceType: ['تحديد نوع السعر كيلو/متر/قطعة'],
@@ -4484,6 +4714,7 @@
             const dKey = dimsKeyFor(shape, getNormalizedDimensionsCm({ dimensionsList: dimsList }));
             const wt = calculateWeightCore(shape, material, qty, cm).total;
             const base = { shape, material, dimensions: dimsText, dimensionsList: dimsList, qty, weight: wt };
+            const ntx = get(row, 'note'); if (ntx && ntx !== '(blank)') base.note = String(ntx).slice(0, 200);
             if (!arrived) {
                 const dupKey = 'S#' + shape + '#' + material + '#' + dKey;
                 if (seenKey.has(dupKey) || findDuplicateInShortages(shape, material, dimsList)) { plan.dup++; continue; }
@@ -4644,7 +4875,7 @@
             const a = canAcc && bought ? accounts[String(it.id)] : null;
             const qty = Number(it.qty) || 0, w = parseFloat(it.weight) || 0;
             const row = new Array(MEXP_HEADERS.length).fill('');
-            row[0] = i + 1; row[1] = it.shape; row[2] = d.text; row[3] = it.material; row[4] = qty + ' قطع'; row[5] = bought ? 'ü' : ''; row[7] = bought ? mexpDateSerial(it.arrivalDate || it.purchaseDate) : '';
+            row[0] = i + 1; row[1] = it.shape; row[2] = d.text; row[3] = it.material; row[4] = qty + ' قطع'; row[5] = bought ? 'ü' : ''; row[6] = it.note || ''; row[7] = bought ? mexpDateSerial(it.arrivalDate || it.purchaseDate) : '';
             d.cols.forEach((c, k) => { row[8 + k * 2] = c.value; row[9 + k * 2] = c.unit; });
             row[14] = qty; row[15] = 'قطع';
             row[16] = qty ? Math.round(w / qty * 1e5) / 1e5 : ''; row[17] = w;
