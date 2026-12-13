@@ -494,6 +494,31 @@
         .ex-row { display:flex; gap:6px; margin-bottom:6px; }
         .ex-row input { min-width:0; }
         .filter-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }
+        .rep-table.pv th { background:#3d6b2e; color:#fff; white-space:nowrap; }
+        .rep-table.pv td.n { white-space:nowrap; }
+        .rep-table.pv td.dt { background:#e2efd9; font-weight:700; }
+        .rep-table.pv tr.tot td { background:#d9d9d9; font-weight:800; }
+        .rep-table.pv tr.grand td { background:#1f2a35; color:#fff; font-weight:800; }
+        .rep-table.pv tr.dstart td { border-top:2px solid #3d6b2e; }
+        .up { color:#a32a1f; font-weight:700; } .down { color:#176a3a; font-weight:700; }
+        .container.wide { max-width:none; }
+        .rep-table.pv th, .rep-table.pv td { font-size:.76rem; padding:4px 6px; }
+        .print-only { display:none; }
+        @media print {
+            body > *:not(.app-body) { display:none !important; }
+            .app-body { display:block !important; min-height:0 !important; }
+            .sidebar, .sidebar-overlay { display:none !important; }
+            .container > *:not(#reports-section) { display:none !important; }
+            .container { padding:0 !important; max-width:none !important; }
+            #reports-section { box-shadow:none !important; border:0 !important; padding:0 !important; display:block !important; }
+            .no-print { display:none !important; }
+            .print-only { display:block !important; margin-bottom:8px; font-weight:700; }
+            .rep-wrap { overflow:visible !important; }
+            .rep-table { font-size:10px; }
+            .inv-card, .acc-part { break-inside:avoid; }
+            * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+            @page { size:A4 landscape; margin:10mm; }
+        }
     </style>
 </head>
 <body>
@@ -549,8 +574,8 @@
             <ul class="tree">
                 <li><button type="button" class="tree-item active" id="tab-shortages" onclick="switchTab('shortages')"><span class="ti-ico">📋</span><span class="ti-text">النواقص (المطلوب)</span></button></li>
                 <li><button type="button" class="tree-item" id="tab-purchases" onclick="switchTab('purchases')"><span class="ti-ico">🛒</span><span class="ti-text">المشتريات (المستلم)</span></button></li>
-                <li id="li-reports" style="display:none"><button type="button" class="tree-item" id="tab-reports" onclick="switchTab('reports')"><span class="ti-ico">📊</span><span class="ti-text">التقارير</span></button></li>
                 <li id="li-accounts" style="display:none"><button type="button" class="tree-item" id="tab-accounts" onclick="switchTab('accounts')"><span class="ti-ico">💰</span><span class="ti-text">الحسابات (أسعار المشتريات)</span></button></li>
+                <li id="li-reports" style="display:none"><button type="button" class="tree-item" id="tab-reports" onclick="switchTab('reports')"><span class="ti-ico">📊</span><span class="ti-text">التقارير</span></button></li>
                 <li><button type="button" class="tree-item" id="tab-returns" onclick="switchTab('returns')"><span class="ti-ico">↩️</span><span class="ti-text">المرتجعات للمورد</span></button></li>
                 <li class="tree-group" id="tree-settings">
                     <button type="button" class="tree-item tree-parent" id="tab-admin" onclick="onSettingsParentClick()"><span class="ti-ico">⚙️</span><span class="ti-text">إعدادات البرنامج</span><span class="tree-arrow">▾</span></button>
@@ -640,17 +665,26 @@
         </div>
 
         <div id="reports-section" class="card" style="display:none;">
-            <div class="list-head">
-                <h3 style="margin:0;">التقارير — فواتير المشتريات</h3>
-                <button class="btn btn-ghost" onclick="exportReportCsv()">تصدير Excel</button>
+            <div class="list-head no-print">
+                <h3 style="margin:0;">التقارير</h3>
+                <div class="btn-row" style="margin:0;">
+                    <button class="btn btn-ghost" onclick="printReport()">طباعة / PDF</button>
+                    <button class="btn btn-ghost" onclick="exportReportCsv()">تصدير Excel</button>
+                </div>
             </div>
-            <p class="helper-note" style="margin:0;">إجمالي الفواتير حسب الفترة والمورد، والسعر النهائي بعد الخصم وإضافة المصروفات (تسعير قطع، نقل...).</p>
-            <div class="filter-row" style="margin-top:8px;">
+            <div id="rep-views" class="chips no-print"></div>
+            <div class="filter-row no-print" style="margin-top:8px;">
                 <div class="form-group"><label>من تاريخ:</label><input type="date" id="rep-from" onchange="repState.from=this.value; renderReports()"></div>
                 <div class="form-group"><label>إلى تاريخ:</label><input type="date" id="rep-to" onchange="repState.to=this.value; renderReports()"></div>
-                <div class="form-group"><label>المورد:</label><select id="rep-supplier" onchange="repState.supplier=this.value; renderReports()"></select></div>
+                <div class="form-group" id="rep-sup-wrap"><label>المورد:</label><select id="rep-supplier" onchange="repState.supplier=this.value; renderReports()"></select></div>
+                <div class="form-group" id="rep-level-wrap" style="display:none;"><label>مستوى التفصيل:</label><select id="rep-level" onchange="repState.level=this.value; renderReports()"><option value="dims">الشكل + الخامة + المقاس</option><option value="shape">الشكل + الخامة فقط</option></select></div>
             </div>
-            <div class="btn-row"><button type="button" class="btn btn-secondary" onclick="resetReportFilters()">مسح الفلاتر</button></div>
+            <div class="search-row no-print" id="rep-q-wrap" style="display:none;">
+                <svg class="search-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                <input type="text" id="rep-q" autocomplete="off" placeholder="ابحث بالصنف أو الخامة أو المقاس..." oninput="repState.q=this.value; renderReports()">
+            </div>
+            <div class="btn-row no-print"><button type="button" class="btn btn-secondary" onclick="resetReportFilters()">مسح الفلاتر</button></div>
+            <div id="rep-print-head" class="print-only"></div>
             <div id="rep-body"></div>
         </div>
 
@@ -764,13 +798,13 @@
     <div class="recv-box">
         <h3>تسعير عملية شراء</h3>
         <div class="recv-sub" id="acc-sub"></div>
-        <div class="form-group"><label>المورد:</label><input type="text" id="acc-supplier" list="acc-suppliers" maxlength="100"><datalist id="acc-suppliers"></datalist></div>
-        <div class="form-group"><label>رقم الفاتورة:</label><input type="text" id="acc-invoice" maxlength="60"></div>
+        <div class="form-group"><label>المورد (مطلوب):</label><input type="text" id="acc-supplier" required list="acc-suppliers" maxlength="100"><datalist id="acc-suppliers"></datalist></div>
+        <div class="form-group"><label>رقم الفاتورة (مطلوب):</label><input type="text" id="acc-invoice" required maxlength="60"></div>
         <div class="form-group"><label>تحديد نوع السعر:</label>
             <select id="acc-basis" onchange="accAutoQty(true)"><option value="kg">كيلو</option><option value="m">متر</option><option value="pc">قطعة</option></select></div>
         <div class="form-group"><label>الوزن الحقيقي بالكيلو (من الفاتورة/الميزان):</label><input type="number" id="acc-weight" step="any" min="0" inputmode="decimal" oninput="accAutoQty(false)"></div>
         <div class="form-group"><label id="acc-qty-label">الكمية المحاسب عليها:</label><input type="number" id="acc-billed" step="any" min="0" inputmode="decimal" oninput="accQtyTouched=true; accCalc()"></div>
-        <div class="form-group"><label id="acc-price-label">السعر الواحد:</label><input type="number" id="acc-unit" step="any" min="0" inputmode="decimal" oninput="accCalc()"></div>
+        <div class="form-group"><label id="acc-price-label">السعر الواحد (مطلوب):</label><input type="number" id="acc-unit" step="any" min="0" inputmode="decimal" oninput="accCalc()"></div>
         <div class="acc-total" id="acc-total">الإجمالي: —</div>
         <div class="form-group"><label>ملاحظات على الفاتورة:</label><input type="text" id="acc-notes" maxlength="300"></div>
         <div id="acc-err" class="recv-warn"></div>
@@ -807,7 +841,7 @@
 
 <div id="inv-modal" class="recv-overlay" onclick="if(event.target===this)closeInvoiceEdit()">
     <div class="recv-box">
-        <h3>بيانات الفاتورة</h3>
+        <h3>الخصم والإضافة للفاتورة</h3>
         <div class="recv-sub" id="inv-sub"></div>
         <div class="form-group"><label>تاريخ الفاتورة:</label><input type="date" id="inv-date"></div>
         <div class="form-group"><label>الخصم:</label>
@@ -2285,6 +2319,7 @@
         if (repSec) repSec.style.display = 'none';
         if ((tab === 'accounts' || tab === 'reports') && !canReadAccounts()) tab = currentTab = 'shortages';
 
+        const _ct = document.querySelector('.container'); if (_ct && _ct.classList) _ct.classList.toggle('wide', tab === 'reports');
         if (tab === 'reports') {
             const b = document.getElementById('tab-reports'); if (b) b.classList.add('active');
             mainForm.style.display = 'none';
@@ -2529,7 +2564,7 @@
         const q = it.actualQty !== undefined ? `${escapeHtml(it.actualQty)} ${unitLabel(unit)}` : '—';
         const diff = (a && a.realWeight) ? (a.realWeight - (parseFloat(it.weight) || 0)) : null;
         const btn = canWriteAccounts() ? `<button type="button" class="btn btn-edit" onclick="openAccEdit(${Number(it.id)})">${a ? 'تعديل' : 'تسعير'}</button>` : '';
-        const invBtn = (a && a.invoiceNo && canWriteAccounts()) ? `<button type="button" class="btn btn-ghost" onclick="openInvoiceEdit('${encodeURIComponent(a.supplier || '')}','${encodeURIComponent(a.invoiceNo)}')">الفاتورة</button>` : '';
+        const invBtn = (a && a.invoiceNo && canWriteAccounts()) ? `<button type="button" class="btn btn-ghost" onclick="openInvoiceEdit('${encodeURIComponent(a.supplier || '')}','${encodeURIComponent(a.invoiceNo)}')">الخصم والإضافة للفاتورة</button>` : '';
         const del = (a && canFullAccounts()) ? `<button type="button" class="btn btn-danger" onclick="deleteAccount(${Number(it.id)})">مسح التسعير</button>` : '';
         const price = a
             ? `<span class="acc-price">${fmtMoney(a.total)} ج</span><span>السعر الواحد <b class="num">${fmtMoney(a.unitPrice)}</b> / ${BASIS_LABEL[a.basis]}</span>`
@@ -2708,7 +2743,7 @@
     // ============================================================
     let invoices = safeJsonParse(localStorage.getItem('ws_invoices_v1'), null) || {};
     if (typeof invoices !== 'object' || Array.isArray(invoices)) invoices = {};
-    const repState = { from: '', to: '', supplier: 'all' };
+    const repState = { from: '', to: '', supplier: 'all', view: 'summary', q: '', level: 'dims' };
 
     function invoiceKey(supplier, invoiceNo) {
         return 'inv_' + encKey(normalizeAr(supplier) + '|' + normalizeAr(invoiceNo));
@@ -2831,8 +2866,9 @@
 
     // ---- التقرير ----
     function resetReportFilters() {
-        repState.from = ''; repState.to = ''; repState.supplier = 'all';
+        repState.from = ''; repState.to = ''; repState.supplier = 'all'; repState.q = '';
         document.getElementById('rep-from').value = ''; document.getElementById('rep-to').value = '';
+        const q = document.getElementById('rep-q'); if (q) q.value = '';
         renderReports();
     }
     function repFiltered() {
@@ -2852,57 +2888,213 @@
         });
         return Object.values(m);
     }
-    function renderReports() {
-        const body = document.getElementById('rep-body');
-        if (!body) return;
-        if (!canReadAccounts()) { body.innerHTML = '<div class="empty">ليس لديك صلاحية عرض التقارير.</div>'; return; }
-        const r = repFiltered();
-        const sel = document.getElementById('rep-supplier');
-        if (sel) {
-            sel.innerHTML = '<option value="all">كل الموردين</option>' + r.sups.map(n => `<option value="${escapeHtml(n)}" ${repState.supplier === n ? 'selected' : ''}>${escapeHtml(n || 'بدون مورد')}</option>`).join('');
-            sel.value = repState.supplier;
-        }
-        if (r.all.length === 0) { body.innerHTML = '<div class="empty">لا توجد فواتير مسعّرة بعد. سعّر المشتريات من تاب «الحسابات» أولاً.</div>'; return; }
-        const list = r.list;
-        if (list.length === 0) { body.innerHTML = '<div class="empty">لا توجد فواتير في هذه الفترة / لهذا المورد.</div>'; return; }
+    const REP_VIEWS = [
+        ['summary', 'ملخص'],
+        ['detail', 'تفصيل المشتريات'],
+        ['suppliers', 'حساب الموردين'],
+        ['compare', 'مقارنة الأسعار'],
+        ['usage', 'الاستهلاك السنوي']
+    ];
+    function setRepView(v) { repState.view = v; renderReports(); }
+    function qtyTxt(it) { return it.actualQty !== undefined ? `${fmtQ(it.actualQty)} ${unitLabel(it.unit || shapeUnit(it.shape))}` : ''; }
+    function fmtQ(n) { return String(Number(Number(n).toFixed(2))); }
+    const T_ = (cls, v) => `<td class="${cls || ''}">${v === undefined || v === null ? '' : v}</td>`;
+    const N_ = (v) => `<td class="n">${v === '' || v === null || v === undefined ? '' : fmtMoney(v)}</td>`;
+    function csvOut(head, rows) { return { head, rows }; }
+
+    function viewSummary(list) {
         const T = list.reduce((a, g) => ({ sub: a.sub + g.subtotal, dis: a.dis + g.discount, ext: a.ext + g.extras, fin: a.fin + g.final, lines: a.lines + g.lines.length }), { sub: 0, dis: 0, ext: 0, fin: 0, lines: 0 });
         const tile = (l, v) => `<div class="rep-tile"><span>${l}</span><b>${v}</b></div>`;
         let h = '<div class="rep-tiles">' + tile('عدد الفواتير', list.length) + tile('عدد الأصناف', T.lines) + tile('إجمالي الأصناف', fmtMoney(T.sub)) +
-            tile('إجمالي الخصومات', fmtMoney(T.dis)) + tile('المصروفات الإضافية', fmtMoney(T.ext)) + tile('الإجمالي النهائي (جنيه)', fmtMoney(T.fin)) + '</div>';
+            tile('إجمالي الخصومات', fmtMoney(T.dis)) + tile('المصروفات الإضافية', fmtMoney(T.ext)) + tile('الإجمالي بعد الخصم (جنيه)', fmtMoney(T.fin)) + '</div>';
         const tbl = (title, head, rows) => `<h4 style="margin:10px 0 2px;">${title}</h4><div class="rep-wrap"><table class="rep-table"><tr>${head}</tr>${rows}</table></div>`;
         const money = (x) => `<td class="n">${fmtMoney(x)}</td>`;
         const sRows = sumBy(list, g => g.supplier || 'بدون مورد').sort((x, y) => y.final - x.final);
-        h += tbl('حسب المورد', '<th>المورد</th><th>الفواتير</th><th>الأصناف</th><th>الخصم</th><th>مصروفات</th><th>النهائي</th>',
+        h += tbl('حسب المورد', '<th>المورد</th><th>الفواتير</th><th>الأصناف</th><th>الخصم</th><th>مصروفات</th><th>بعد الخصم</th>',
             sRows.map(x => `<tr><td>${escapeHtml(x.key)}</td><td class="n">${x.n}</td>${money(x.subtotal)}${money(x.discount)}${money(x.extras)}${money(x.final)}</tr>`).join(''));
         const mRows = sumBy(list, g => (g.date || '').slice(0, 7) || '—').sort((x, y) => y.key.localeCompare(x.key));
-        h += tbl('حسب الشهر', '<th>الشهر</th><th>الفواتير</th><th>الأصناف</th><th>الخصم</th><th>مصروفات</th><th>النهائي</th>',
+        h += tbl('حسب الشهر', '<th>الشهر</th><th>الفواتير</th><th>الأصناف</th><th>الخصم</th><th>مصروفات</th><th>بعد الخصم</th>',
             mRows.map(x => `<tr><td class="n">${escapeHtml(x.key)}</td><td class="n">${x.n}</td>${money(x.subtotal)}${money(x.discount)}${money(x.extras)}${money(x.final)}</tr>`).join(''));
         const famSum = {};
         list.forEach(g => g.lines.forEach(l => { const f = FAMILY_META[materialFamily(l.it.material)].label; famSum[f] = (famSum[f] || 0) + l.a.total; }));
         h += tbl('إنفاق الأصناف حسب نوع الخامة (قبل الخصم)', '<th>النوع</th><th>الإجمالي</th>',
             Object.keys(famSum).sort((x, y) => famSum[y] - famSum[x]).map(k => `<tr><td>${escapeHtml(k)}</td>${money(famSum[k])}</tr>`).join(''));
         h += '<h4 style="margin:14px 0 0;">الفواتير</h4>' + list.map(g => {
-            const lines = g.lines.map(l => `<div class="acc-row"><span><b>${escapeHtml(l.it.shape)}</b> ${escapeHtml(l.it.material)}</span><span>${escapeHtml(l.it.dimensions)}</span><span>${l.it.actualQty !== undefined ? escapeHtml(l.it.actualQty) + ' ' + unitLabel(l.it.unit || shapeUnit(l.it.shape)) : ''}</span><span>${fmtMoney(l.a.unitPrice)} / ${BASIS_LABEL[l.a.basis]}</span><b class="num">${fmtMoney(l.a.total)}</b></div>`).join('');
+            const lines = g.lines.map(l => `<div class="acc-row"><span><b>${escapeHtml(l.it.shape)}</b> ${escapeHtml(l.it.material)}</span><span>${escapeHtml(l.it.dimensions)}</span><span>${escapeHtml(qtyTxt(l.it))}</span><span>${fmtMoney(l.a.unitPrice)} / ${BASIS_LABEL[l.a.basis]}</span><b class="num">${fmtMoney(l.a.total)}</b></div>`).join('');
             const extras = (g.inv && g.inv.extras || []).map(x => `<span>${escapeHtml(x.label)}: <b class="num">+${fmtMoney(x.amount)}</b></span>`).join(' ');
             const disc = g.inv && g.inv.discountValue ? `<span>خصم${g.inv.discountType === 'pct' ? ' ' + g.inv.discountValue + '%' : ''}: <b class="num">−${fmtMoney(g.discount)}</b></span>` : '';
-            const edit = (canWriteAccounts() && g.hasNo) ? `<button type="button" class="btn btn-edit" onclick="openInvoiceEdit('${encodeURIComponent(g.supplier)}','${encodeURIComponent(g.invoiceNo)}')">الخصم والمصروفات</button>` : '';
+            const edit = (canWriteAccounts() && g.hasNo) ? `<button type="button" class="btn btn-edit no-print" onclick="openInvoiceEdit('${encodeURIComponent(g.supplier)}','${encodeURIComponent(g.invoiceNo)}')">الخصم والإضافة للفاتورة</button>` : '';
             return `<div class="inv-card"><div class="inv-head"><span class="num"><b>${escapeHtml(g.date || '—')}</b></span><span>${escapeHtml(g.supplier || 'بدون مورد')}</span><span>${g.hasNo ? 'فاتورة <b class="num">' + escapeHtml(g.invoiceNo) + '</b>' : '<span class="acc-none">بدون رقم فاتورة</span>'}</span><span class="inv-final">${fmtMoney(g.final)} ج</span></div>
                 <div class="rec-meta"><span>الأصناف: <b class="num">${fmtMoney(g.subtotal)}</b></span>${disc}${extras}${g.inv && g.inv.notes ? `<span>ملاحظات: <b>${escapeHtml(g.inv.notes)}</b></span>` : ''}</div>
                 <details class="acc-hist"><summary>أصناف الفاتورة (${g.lines.length})</summary>${lines}</details>${edit}</div>`;
         }).join('');
-        body.innerHTML = h;
+        const csvRows = list.map(g => [g.date, g.supplier, g.invoiceNo, g.lines.length, g.subtotal, g.discount, g.extras, (g.inv && g.inv.extras || []).map(x => x.label + ' ' + x.amount).join(' + '), g.final, g.inv ? g.inv.notes : '']);
+        csvRows.push(['الإجمالي', '', '', T.lines, r2(T.sub), r2(T.dis), r2(T.ext), '', r2(T.fin), '']);
+        return { html: h, csv: csvOut(['تاريخ الفاتورة', 'المورد', 'رقم الفاتورة', 'عدد الأصناف', 'إجمالي الأصناف', 'الخصم', 'المصروفات الإضافية', 'تفاصيل المصروفات', 'الإجمالي بعد الخصم', 'ملاحظات'], csvRows) };
     }
+    function r2(x) { return Math.round(x * 100) / 100; }
+
+    // تفصيل المشتريات — مثل Pivot حساب مندوب المشتريات
+    function viewDetail(list) {
+        let rows = '', prevDate = null, G = { sub: 0, fin: 0 };
+        const csvRows = [];
+        list.forEach(g => {
+            const lines = g.lines.slice().sort((x, y) => String(x.it.material).localeCompare(String(y.it.material), 'ar') || String(x.it.shape).localeCompare(String(y.it.shape), 'ar'));
+            const newDate = g.date !== prevDate; prevDate = g.date;
+            lines.forEach((l, i) => {
+                const it = l.it, a = l.a;
+                rows += `<tr class="${newDate && i === 0 ? 'dstart' : ''}">${T_('dt', newDate && i === 0 ? escapeHtml(g.date) : '')}${T_('', i === 0 ? escapeHtml(g.invoiceNo || '—') : '')}${T_('', i === 0 ? escapeHtml(g.supplier || 'بدون مورد') : '')}`
+                    + `${T_('', escapeHtml(it.material))}${T_('', escapeHtml(it.shape))}${T_('', escapeHtml(it.dimensions))}${T_('', escapeHtml(qtyTxt(it)))}${T_('', BASIS_LABEL[a.basis])}`
+                    + `${T_('n', a.realWeight ? fmtQ(a.realWeight) : '')}${N_(a.unitPrice)}${N_(a.total)}${T_('', '')}</tr>`;
+                csvRows.push([g.date, g.invoiceNo, g.supplier, it.material, it.shape, it.dimensions, qtyTxt(it), BASIS_LABEL[a.basis], a.realWeight || '', a.unitPrice, a.total, i === lines.length - 1 ? g.final : '']);
+            });
+            const note = (g.discount ? ` — خصم ${fmtMoney(g.discount)}` : '') + (g.extras ? ` — مصروفات +${fmtMoney(g.extras)}` : '');
+            rows += `<tr class="tot"><td colspan="10">${escapeHtml(g.invoiceNo || 'بدون رقم فاتورة')} Total${note}</td>${N_(g.subtotal)}${N_(g.final)}</tr>`;
+            G.sub += g.subtotal; G.fin += g.final;
+        });
+        rows += `<tr class="grand"><td colspan="10">الإجمالي الكلي</td>${N_(r2(G.sub))}${N_(r2(G.fin))}</tr>`;
+        const head = '<th>التاريخ</th><th>رقم الفاتورة</th><th>المورد</th><th>نوع الخامة</th><th>الخامة</th><th>مقاس الخامة</th><th>العدد الفعلي المشترى</th><th>نوع السعر</th><th>الوزن الحقيقي</th><th>السعر الواحد</th><th>إجمالي السعر الفعلي للشراء</th><th>الإجمالي بعد الخصم</th>';
+        return { html: `<div class="rep-wrap"><table class="rep-table pv"><tr>${head}</tr>${rows}</table></div>`,
+            csv: csvOut(['التاريخ', 'رقم الفاتورة', 'المورد', 'نوع الخامة', 'الخامة', 'مقاس الخامة', 'العدد الفعلي المشترى', 'نوع السعر', 'الوزن الحقيقي', 'السعر الواحد', 'إجمالي السعر الفعلي للشراء', 'الإجمالي بعد الخصم'], csvRows) };
+    }
+
+    // حساب الموردين — فاتورة فاتورة بالتاريخ
+    function viewSuppliers(list) {
+        let rows = '', prev = null, G = { sub: 0, fin: 0 };
+        const csvRows = [];
+        list.forEach(g => {
+            const nd = g.date !== prev; prev = g.date;
+            rows += `<tr class="${nd ? 'dstart' : ''}">${T_('dt', nd ? escapeHtml(g.date) : '')}${T_('', escapeHtml(g.invoiceNo || '—'))}${T_('', escapeHtml(g.supplier || 'بدون مورد'))}${N_(g.subtotal)}${N_(g.final)}</tr>`;
+            csvRows.push([g.date, g.invoiceNo, g.supplier, g.subtotal, g.final]);
+            G.sub += g.subtotal; G.fin += g.final;
+        });
+        rows += `<tr class="grand"><td colspan="3">الإجمالي الكلي</td>${N_(r2(G.sub))}${N_(r2(G.fin))}</tr>`;
+        csvRows.push(['الإجمالي', '', '', r2(G.sub), r2(G.fin)]);
+        return { html: `<div class="rep-wrap"><table class="rep-table pv"><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>المورد</th><th>إجمالي السعر الفعلي للشراء</th><th>الإجمالي بعد الخصم</th></tr>${rows}</table></div>`,
+            csv: csvOut(['التاريخ', 'رقم الفاتورة', 'المورد', 'إجمالي السعر الفعلي للشراء', 'الإجمالي بعد الخصم'], csvRows) };
+    }
+
+    function repTokensOk(hay) {
+        const t = normalizeAr(repState.q).split(' ').filter(Boolean);
+        return t.every(x => hay.includes(x));
+    }
+    // مقارنة الأسعار وتتبع الارتفاع
+    function viewCompare(list) {
+        const parts = {};
+        list.forEach(g => g.lines.forEach(l => {
+            const it = l.it, a = l.a;
+            if (!repTokensOk(normalizeAr([it.shape, it.material, it.dimensions].join(' ')))) return;
+            const k = partKey(it);
+            (parts[k] = parts[k] || { it, rows: [] }).rows.push({ date: g.date, supplier: g.supplier || 'بدون مورد', invoiceNo: g.invoiceNo, basis: a.basis, price: a.unitPrice });
+        }));
+        const keys = Object.keys(parts).filter(k => parts[k].rows.length >= 2).sort((x, y) => String(parts[x].it.material).localeCompare(String(parts[y].it.material), 'ar'));
+        const csvRows = [];
+        if (!keys.length) return { html: '<div class="empty">لا توجد أصناف اشتُريت أكثر من مرة بأسعار مسجلة في هذه الفترة.</div>', csv: csvOut(['الصنف'], []) };
+        const html = keys.map(k => {
+            const p = parts[k];
+            const rows = p.rows.slice().sort((x, y) => String(x.date).localeCompare(String(y.date)));
+            const last = {};
+            const body = rows.map(r => {
+                const prev = last[r.basis];
+                let ch = '';
+                if (prev) { const pc = (r.price - prev) / prev * 100; ch = `<span class="${pc > 0 ? 'up' : pc < 0 ? 'down' : ''}">${pc > 0 ? '▲ +' : pc < 0 ? '▼ ' : ''}${pc.toFixed(1)}%</span>`; }
+                last[r.basis] = r.price;
+                csvRows.push([p.it.shape + ' ' + p.it.material + ' ' + p.it.dimensions, r.date, r.supplier, r.invoiceNo, BASIS_LABEL[r.basis], r.price, prev ? ((r.price - prev) / prev * 100).toFixed(1) + '%' : '']);
+                return `<tr>${T_('n', escapeHtml(r.date))}${T_('', escapeHtml(r.supplier))}${T_('', escapeHtml(r.invoiceNo || '—'))}${T_('', BASIS_LABEL[r.basis])}${N_(r.price)}${T_('n', ch)}</tr>`;
+            }).join('');
+            // أرخص مورد (آخر سعر لكل مورد) لكل نوع سعر
+            const byB = {};
+            rows.forEach(r => { (byB[r.basis] = byB[r.basis] || {})[r.supplier] = r.price; });
+            const best = Object.keys(byB).map(b => {
+                const sups = Object.keys(byB[b]);
+                if (sups.length < 2) return '';
+                const min = sups.reduce((m, x) => byB[b][x] < byB[b][m] ? x : m, sups[0]);
+                return `<span>الأرخص (آخر سعر لكل ${BASIS_LABEL[b]}): <b>${escapeHtml(min)}</b> بـ <b class="num">${fmtMoney(byB[b][min])}</b></span>`;
+            }).join(' ');
+            return `<div class="inv-card"><div class="inv-head"><b>${escapeHtml(p.it.shape)}</b><span>${escapeHtml(p.it.material)}</span><span class="num">${escapeHtml(p.it.dimensions)}</span></div>
+                ${best ? `<div class="rec-meta">${best}</div>` : ''}
+                <div class="rep-wrap"><table class="rep-table"><tr><th>التاريخ</th><th>المورد</th><th>الفاتورة</th><th>نوع السعر</th><th>السعر الواحد</th><th>التغير عن السابق</th></tr>${body}</table></div></div>`;
+        }).join('');
+        return { html, csv: csvOut(['الصنف', 'التاريخ', 'المورد', 'رقم الفاتورة', 'نوع السعر', 'السعر الواحد', 'التغير عن السابق'], csvRows) };
+    }
+
+    // الاستهلاك السنوي — بالوحدة الثابتة لكل شكل (متر / قطعة)
+    function viewUsage() {
+        const lvl = repState.level;
+        const items = records.purchases.filter(it => it.accepted !== false && it.actualQty !== undefined)
+            .filter(it => { const d = String(it.arrivalDate || it.purchaseDate || it.date || ''); return (!repState.from || d >= repState.from) && (!repState.to || d <= repState.to); })
+            .filter(it => repTokensOk(normalizeAr([it.shape, it.material, it.dimensions].join(' '))));
+        if (!items.length) return { html: '<div class="empty">لا توجد مشتريات مقبولة بكمية فعلية في هذه الفترة.</div>', csv: csvOut(['الصنف'], []) };
+        const years = Array.from(new Set(items.map(it => String(it.arrivalDate || it.purchaseDate || it.date || '').slice(0, 4)))).sort().reverse();
+        const rows = {};
+        items.forEach(it => {
+            const unit = it.unit || shapeUnit(it.shape);
+            const key = lvl === 'dims' ? partKey(it) + '#' + unit : it.shape + '#' + it.material + '#' + unit;
+            const r = rows[key] = rows[key] || { it, unit, y: {}, n: 0, total: 0, w: 0 };
+            const y = String(it.arrivalDate || it.purchaseDate || it.date || '').slice(0, 4);
+            r.y[y] = (r.y[y] || 0) + Number(it.actualQty);
+            r.total += Number(it.actualQty); r.n++;
+        });
+        const list = Object.values(rows).sort((x, y) => String(x.it.material).localeCompare(String(y.it.material), 'ar') || String(x.it.shape).localeCompare(String(y.it.shape), 'ar') || y.total - x.total);
+        const head = `<th>نوع الخامة</th><th>الخامة</th>${lvl === 'dims' ? '<th>المقاس</th>' : ''}<th>وحدة الشراء</th>` + years.map(y => `<th>${y}</th>`).join('') + '<th>الإجمالي</th><th>عدد مرات الشراء</th>';
+        const tot = { m: {}, pc: {} };
+        const csvRows = [];
+        let body = list.map(r => {
+            years.forEach(y => { tot[r.unit][y] = (tot[r.unit][y] || 0) + (r.y[y] || 0); });
+            tot[r.unit].all = (tot[r.unit].all || 0) + r.total;
+            csvRows.push([r.it.material, r.it.shape, lvl === 'dims' ? r.it.dimensions : ''].concat([unitLabel(r.unit)], years.map(y => r.y[y] ? fmtQ(r.y[y]) : ''), [fmtQ(r.total), r.n]));
+            return `<tr>${T_('', escapeHtml(r.it.material))}${T_('', escapeHtml(r.it.shape))}${lvl === 'dims' ? T_('', escapeHtml(r.it.dimensions)) : ''}${T_('', unitLabel(r.unit))}`
+                + years.map(y => T_('n', r.y[y] ? fmtQ(r.y[y]) : '')).join('') + `${T_('n', '<b>' + fmtQ(r.total) + '</b>')}${T_('n', r.n)}</tr>`;
+        }).join('');
+        ['m', 'pc'].forEach(u => {
+            if (tot[u].all === undefined) return;
+            body += `<tr class="tot"><td colspan="${lvl === 'dims' ? 4 : 3}">إجمالي ${u === 'm' ? 'الأمتار' : 'القطع'}</td>` + years.map(y => T_('n', tot[u][y] ? fmtQ(tot[u][y]) : '')).join('') + `${T_('n', fmtQ(tot[u].all))}<td></td></tr>`;
+            csvRows.push(['إجمالي ' + (u === 'm' ? 'الأمتار' : 'القطع'), '', lvl === 'dims' ? '' : null, ''].filter(x => x !== null).concat(years.map(y => tot[u][y] ? fmtQ(tot[u][y]) : ''), [fmtQ(tot[u].all), '']));
+        });
+        const csvHead = ['نوع الخامة', 'الخامة'].concat(lvl === 'dims' ? ['المقاس'] : [], ['وحدة الشراء'], years, ['الإجمالي', 'عدد مرات الشراء']);
+        return { html: `<p class="helper-note">الكميات بوحدة الشراء الثابتة لكل شكل (متر أو قطعة) وحسب تاريخ الوصول. فلتر المورد لا يؤثر هنا.</p><div class="rep-wrap"><table class="rep-table pv"><tr>${head}</tr>${body}</table></div>`,
+            csv: csvOut(csvHead, csvRows) };
+    }
+
+    let lastReportCsv = null;
+    function renderReports() {
+        const body = document.getElementById('rep-body');
+        if (!body) return;
+        if (!canReadAccounts()) { body.innerHTML = '<div class="empty">ليس لديك صلاحية عرض التقارير.</div>'; return; }
+        const v = repState.view;
+        const vb = document.getElementById('rep-views');
+        if (vb) vb.innerHTML = REP_VIEWS.map(x => `<button type="button" class="chip ${v === x[0] ? 'active' : ''}" onclick="setRepView('${x[0]}')">${x[1]}</button>`).join('');
+        const qw = document.getElementById('rep-q-wrap'); if (qw) qw.style.display = (v === 'compare' || v === 'usage') ? '' : 'none';
+        const lw = document.getElementById('rep-level-wrap'); if (lw) lw.style.display = v === 'usage' ? '' : 'none';
+        const sw = document.getElementById('rep-sup-wrap'); if (sw) sw.style.display = v === 'usage' ? 'none' : '';
+        const lvl = document.getElementById('rep-level'); if (lvl) lvl.value = repState.level;
+        const r = repFiltered();
+        const sel = document.getElementById('rep-supplier');
+        if (sel) {
+            sel.innerHTML = '<option value="all">كل الموردين</option>' + r.sups.map(n => `<option value="${escapeHtml(n)}" ${repState.supplier === n ? 'selected' : ''}>${escapeHtml(n || 'بدون مورد')}</option>`).join('');
+            sel.value = repState.supplier;
+        }
+        const title = (REP_VIEWS.find(x => x[0] === v) || [])[1] || '';
+        const ph = document.getElementById('rep-print-head');
+        if (ph) ph.innerText = `سوبر باك للصناعات الهندسية — ${title} — ${repState.from || 'البداية'} إلى ${repState.to || 'اليوم'}${repState.supplier !== 'all' && v !== 'usage' ? ' — المورد: ' + repState.supplier : ''} — طُبع في ${new Date().toISOString().slice(0, 10)}`;
+        let out;
+        if (v === 'usage') out = viewUsage();
+        else {
+            if (r.all.length === 0) { body.innerHTML = '<div class="empty">لا توجد فواتير مسعّرة بعد. سعّر المشتريات من تاب «الحسابات» أولاً.</div>'; lastReportCsv = null; return; }
+            if (r.list.length === 0) { body.innerHTML = '<div class="empty">لا توجد فواتير في هذه الفترة / لهذا المورد.</div>'; lastReportCsv = null; return; }
+            out = v === 'detail' ? viewDetail(r.list) : v === 'suppliers' ? viewSuppliers(r.list) : v === 'compare' ? viewCompare(r.list) : viewSummary(r.list);
+        }
+        body.innerHTML = out.html;
+        lastReportCsv = { name: title, csv: out.csv };
+    }
+    function printReport() { renderReports(); if (typeof window.print === 'function') window.print(); }
     function exportReportCsv() {
         if (!canReadAccounts()) return;
-        const list = repFiltered().list;
-        if (!list.length) { alert('لا توجد فواتير لتصديرها.'); return; }
-        let csv = "﻿تاريخ الفاتورة,المورد,رقم الفاتورة,عدد الأصناف,إجمالي الأصناف,الخصم,المصروفات الإضافية,تفاصيل المصروفات,السعر النهائي,ملاحظات\n";
-        list.forEach(g => {
-            csv += [g.date, g.supplier, g.invoiceNo, g.lines.length, g.subtotal, g.discount, g.extras, (g.inv && g.inv.extras || []).map(x => x.label + ' ' + x.amount).join(' + '), g.final, g.inv ? g.inv.notes : ''].map(csvCell).join(",") + "\n";
-        });
-        const T = list.reduce((a, g) => ({ s: a.s + g.subtotal, d: a.d + g.discount, e: a.e + g.extras, f: a.f + g.final }), { s: 0, d: 0, e: 0, f: 0 });
-        csv += ['الإجمالي', '', '', '', Math.round(T.s * 100) / 100, Math.round(T.d * 100) / 100, Math.round(T.e * 100) / 100, '', Math.round(T.f * 100) / 100, ''].map(csvCell).join(",") + "\n";
-        downloadFileContent(csv, 'text/csv;charset=utf-8;', 'تقرير_فواتير_المشتريات_سوبرباك.csv');
+        renderReports();
+        if (!lastReportCsv || !lastReportCsv.csv.rows.length) { alert('لا توجد بيانات لتصديرها في هذا التقرير.'); return; }
+        let csv = "﻿" + lastReportCsv.csv.head.map(csvCell).join(',') + "\n";
+        lastReportCsv.csv.rows.forEach(r => { csv += r.map(csvCell).join(',') + "\n"; });
+        downloadFileContent(csv, 'text/csv;charset=utf-8;', `تقرير_${lastReportCsv.name}_سوبرباك.csv`);
     }
 
     let accEditId = null, accQtyTouched = false;
@@ -2934,7 +3126,7 @@
         const it = records.purchases.find(x => x.id === accEditId);
         const basis = document.getElementById('acc-basis').value;
         document.getElementById('acc-qty-label').innerText = `الكمية المحاسب عليها (${BASIS_LABEL[basis]}):`;
-        document.getElementById('acc-price-label').innerText = `السعر الواحد (جنيه لكل ${BASIS_LABEL[basis]}):`;
+        document.getElementById('acc-price-label').innerText = `السعر الواحد (مطلوب) — جنيه لكل ${BASIS_LABEL[basis]}:`;
         if (basisChanged) accQtyTouched = false;
         if (!accQtyTouched && it) {
             let q = '';
@@ -2956,7 +3148,9 @@
         const q = parseFloat(document.getElementById('acc-billed').value) || 0;
         const u = parseFloat(document.getElementById('acc-unit').value) || 0;
         const err = document.getElementById('acc-err');
-        if (!(u > 0)) { err.innerText = 'أدخل السعر الواحد.'; return; }
+        if (!document.getElementById('acc-supplier').value.trim()) { err.innerText = 'اسم المورد مطلوب.'; document.getElementById('acc-supplier').focus(); return; }
+        if (!document.getElementById('acc-invoice').value.trim()) { err.innerText = 'رقم الفاتورة مطلوب.'; document.getElementById('acc-invoice').focus(); return; }
+        if (!(u > 0)) { err.innerText = 'السعر الواحد مطلوب (أكبر من الصفر).'; return; }
         if (!(q > 0)) { err.innerText = 'أدخل الكمية المحاسب عليها (كيلو/متر/قطعة).'; return; }
         const rec = sanitizeAccount({
             basis: document.getElementById('acc-basis').value, unitPrice: u, billedQty: q, total: Math.round(q * u * 100) / 100,
