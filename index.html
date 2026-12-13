@@ -675,7 +675,10 @@
                 الوزن التقريبي: 0.00 كجم
             </div>
 
-            <button class="btn btn-primary" onclick="addRecord()">أضف إلى النواقص</button>
+            <div class="btn-row">
+                <button class="btn btn-primary" onclick="addRecord()">أضف إلى النواقص</button>
+                <button class="btn btn-secondary" type="button" onclick="clearShortageForm()">🧹 مسح الحقول</button>
+            </div>
         </div>
 
         <div id="records-section" class="card">
@@ -2477,7 +2480,8 @@
         const sdSet = document.getElementById('sdsettings-section');
         if (sdSet) sdSet.style.display = 'none';
         if (tab === 'sdsettings' && !(APP_MODE === 'sourcedata' && canAdminSuppliers())) tab = currentTab = 'suppliers';
-        if ((tab === 'accounts' || tab === 'reports') && !canReadAccounts()) tab = currentTab = 'shortages';
+        if (tab === 'accounts' && !canReadAccounts()) tab = currentTab = 'shortages';
+        if (tab === 'reports' && !canReadAccounts()) repState.view = 'usage';
         if (tab === 'suppliers' && !canReadSuppliers() && APP_MODE !== 'sourcedata') tab = currentTab = 'shortages';
 
         const _ct = document.querySelector('.container'); if (_ct && _ct.classList) _ct.classList.toggle('wide', tab === 'reports');
@@ -2646,6 +2650,15 @@
         await saveAndSyncAll(false);
     }
 
+    function clearShortageForm() {
+        document.querySelectorAll('.dim-val').forEach(i => { i.value = ''; });
+        const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+        set('item-note', ''); set('std-input', ''); set('item-qty', '1'); set('material-select', '');
+        set('item-date', new Date().toISOString().split('T')[0]);
+        formStars = 3; renderFormStars();
+        const eb = document.getElementById('validation-error-box'); if (eb) { eb.style.display = 'none'; eb.innerHTML = ''; }
+        stdHide(); updateLiveWeight();
+    }
     async function addRecord() {
         if (currentTab !== 'shortages') {
             return;
@@ -3058,7 +3071,8 @@
         const ls = document.getElementById('li-suppliers');
         if (ls) ls.style.display = canReadSuppliers() ? '' : 'none';
         const lr = document.getElementById('li-reports');
-        if (lr) lr.style.display = canReadAccounts() ? '' : 'none';
+        if (lr) lr.style.display = '';
+        ['detail', 'summary', 'compare'].forEach(v => { const b = document.getElementById('sub-rep-' + v); if (b && b.parentNode) b.parentNode.style.display = canReadAccounts() ? '' : 'none'; });
     }
     let accounts = safeJsonParse(localStorage.getItem('ws_accounts_v1'), null) || {};
     if (typeof accounts !== 'object' || Array.isArray(accounts)) accounts = {};
@@ -3458,13 +3472,14 @@
         if (currentTab !== 'reports') switchTab('reports', null, true); else setReportsOpen(!reportsOpen);
     }
     function openReport(v) {
+        if (!canReadAccounts()) v = 'usage';
         repState.view = v;
         if (currentTab !== 'reports') switchTab('reports'); else { syncRepSidebar(); renderReports(); closeSidebar(); }
     }
     function syncRepSidebar() {
         REP_VIEWS.forEach(x => { const b = document.getElementById('sub-rep-' + x[0]); if (b) b.classList.toggle('active', currentTab === 'reports' && repState.view === x[0]); });
     }
-    function setRepView(v) { repState.view = v; syncRepSidebar(); renderReports(); }
+    function setRepView(v) { if (!canReadAccounts()) v = 'usage'; repState.view = v; syncRepSidebar(); renderReports(); }
     function qtyTxt(it) { return it.actualQty !== undefined ? `${fmtQ(it.actualQty)} ${unitLabel(it.unit || shapeUnit(it.shape))}` : ''; }
     function fmtQ(n) { return String(Number(Number(n).toFixed(2))); }
     const T_ = (cls, v) => `<td class="${cls || ''}">${v === undefined || v === null ? '' : v}</td>`;
@@ -3667,11 +3682,11 @@
     function renderReports() {
         const body = document.getElementById('rep-body');
         if (!body) return;
-        if (!canReadAccounts()) { body.innerHTML = '<div class="empty">ليس لديك صلاحية عرض التقارير.</div>'; return; }
+        if (!canReadAccounts()) repState.view = 'usage';
         const v = repState.view;
         const vb = document.getElementById('rep-views');
         syncRepSidebar();
-        if (vb) vb.innerHTML = REP_VIEWS.map(x => `<button type="button" class="chip ${v === x[0] ? 'active' : ''}" onclick="setRepView('${x[0]}')">${x[1]}</button>`).join('');
+        if (vb) vb.innerHTML = REP_VIEWS.filter(x => canReadAccounts() || x[0] === 'usage').map(x => `<button type="button" class="chip ${v === x[0] ? 'active' : ''}" onclick="setRepView('${x[0]}')">${x[1]}</button>`).join('');
         const qw = document.getElementById('rep-q-wrap'); if (qw) qw.style.display = (v === 'compare' || v === 'usage') ? '' : 'none';
         const lw = document.getElementById('rep-level-wrap'); if (lw) lw.style.display = v === 'usage' ? '' : 'none';
         const sw = document.getElementById('rep-sup-wrap'); if (sw) sw.style.display = v === 'usage' ? 'none' : '';
@@ -3697,7 +3712,6 @@
     }
     function printReport() { renderReports(); if (typeof window.print === 'function') window.print(); }
     function exportReportCsv() {
-        if (!canReadAccounts()) return;
         renderReports();
         if (!lastReportCsv || !lastReportCsv.csv.rows.length) { alert('لا توجد بيانات لتصديرها في هذا التقرير.'); return; }
         let csv = "﻿" + lastReportCsv.csv.head.map(csvCell).join(',') + "\n";

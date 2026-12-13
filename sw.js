@@ -1,4 +1,4 @@
-const CACHE_NAME = 'superpack-cache-v9';
+const CACHE_NAME = 'superpack-cache-v10';
 const CORE_ASSETS = [
   './',
   './index.html',
