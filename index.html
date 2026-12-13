@@ -518,12 +518,15 @@
         .rep-table.pv th, .rep-table.pv td { font-size:.76rem; padding:4px 6px; }
         .print-only { display:none; }
         @media print {
-            body > *:not(.app-body) { display:none !important; }
+            body > *:not(#app-wrapper) { display:none !important; }
+            #app-wrapper > *:not(.app-body) { display:none !important; }
             .app-body { display:block !important; min-height:0 !important; }
             .sidebar, .sidebar-overlay { display:none !important; }
-            .container > *:not(#reports-section) { display:none !important; }
+            .container > *:not(.print-target) { display:none !important; }
             .container { padding:0 !important; max-width:none !important; }
-            #reports-section { box-shadow:none !important; border:0 !important; padding:0 !important; display:block !important; }
+            .print-target { box-shadow:none !important; border:0 !important; padding:0 !important; display:block !important; }
+            .print-target button, .print-target .search-row, .print-target .chips, .print-target .date-filter, .print-target .acc-formbox, .print-target .btn-row, .print-target .helper-note { display:none !important; }
+            .print-target .rec, .print-target .acc-part { break-inside:avoid; }
             .no-print { display:none !important; }
             .print-only { display:block !important; margin-bottom:8px; font-weight:700; }
             .rep-wrap { overflow:visible !important; }
@@ -684,7 +687,12 @@
         <div id="records-section" class="card">
             <div class="list-head">
                 <h3 id="list-title">سجل النواقص</h3>
-                <button class="btn btn-ghost" onclick="exportToExcel()">تصدير Excel</button>
+                <button class="btn btn-ghost admin-only" onclick="exportToExcel()">تصدير Excel</button>
+            </div>
+            <div class="btn-row admin-only no-print" style="margin:6px 0;">
+                <button class="btn btn-ghost" onclick="openMImportPicker()">📥 استيراد من Excel</button>
+                <button class="btn btn-ghost" onclick="exportMaterialsXlsx()">📤 تصدير كل البيانات (Excel)</button>
+                <button class="btn btn-ghost" onclick="printSection('records-section')">🖨️ طباعة / PDF</button>
             </div>
             <p id="list-hint" class="helper-note" style="margin:0;"></p>
 
@@ -705,7 +713,12 @@
         <div id="accounts-section" class="card" style="display:none;">
             <div class="list-head">
                 <h3 style="margin:0;">الحسابات — أسعار المشتريات</h3>
-                <button class="btn btn-ghost" onclick="exportAccountsCsv()">تصدير Excel</button>
+                <button class="btn btn-ghost admin-only" onclick="exportAccountsCsv()">تصدير Excel</button>
+            </div>
+            <div class="btn-row admin-only no-print" style="margin:6px 0;">
+                <button class="btn btn-ghost" onclick="openMImportPicker()">📥 استيراد من Excel</button>
+                <button class="btn btn-ghost" onclick="exportMaterialsXlsx()">📤 تصدير كل البيانات (Excel)</button>
+                <button class="btn btn-ghost" onclick="printSection('accounts-section')">🖨️ طباعة / PDF</button>
             </div>
             <p class="helper-note" style="margin:0;">كل صنف يظهر مرة واحدة مع <b>آخر عملية شراء</b> في الأعلى وتاريخ الشراء السابق تحتها. الحسابات للمشتريات المقبولة فقط.</p>
             <div id="acc-form" class="acc-formbox" style="display:none;">
@@ -746,8 +759,10 @@
             <div class="list-head no-print">
                 <h3 style="margin:0;">التقارير</h3>
                 <div class="btn-row" style="margin:0;">
-                    <button class="btn btn-ghost" onclick="printReport()">طباعة / PDF</button>
-                    <button class="btn btn-ghost" onclick="exportReportCsv()">تصدير Excel</button>
+                    <button class="btn btn-ghost admin-only" onclick="openMImportPicker()">📥 استيراد من Excel</button>
+                    <button class="btn btn-ghost admin-only" onclick="exportMaterialsXlsx()">📤 تصدير كل البيانات (Excel)</button>
+                    <button class="btn btn-ghost admin-only" onclick="printReport()">طباعة / PDF</button>
+                    <button class="btn btn-ghost admin-only" onclick="exportReportCsv()">تصدير Excel</button>
                 </div>
             </div>
             <div id="rep-views" class="chips no-print"></div>
@@ -774,7 +789,7 @@
                 <input type="file" id="restore-file-input" accept=".json,application/json" style="display:none;" onchange="importBackup(event)">
                 <button class="btn btn-success admin-only" onclick="openMImportPicker()">📥 استيراد بيانات من Excel (.xlsm / .xlsx)</button>
                 <input type="file" id="mimp-file" accept=".xlsx,.xlsm" style="display:none;" onchange="mimpFileChosen(this)">
-                <button class="btn btn-primary" onclick="exportMaterialsXlsx()">📤 تصدير البيانات إلى Excel (بنفس ترتيب ملف materialprdatabase)</button>
+                <button class="btn btn-primary admin-only" onclick="exportMaterialsXlsx()">📤 تصدير البيانات إلى Excel (بنفس ترتيب ملف materialprdatabase)</button>
                 <div class="admin-only" style="margin-top:14px;padding:10px 12px;border:2px solid #b3362a;border-radius:8px;background:#fdf0ee;">
                     <div style="font-weight:800;color:#a32a1f;margin-bottom:4px;">⚠️ منطقة خطرة — حذف كل البيانات</div>
                     <div style="font-size:.85rem;color:#7a2a22;margin-bottom:8px;">يحذف كل النواقص والمشتريات والمرتجعات وبيانات الحسابات (التسعير والفواتير) من هذا الجهاز ومن السيرفر لكل المستخدمين، ولا يمكن التراجع. <b>الأشكال وأنواع الخامات والإعدادات وقائمة الموردين تبقى كما هي.</b> يُنصح بعمل «نسخ احتياطي» و«تصدير Excel» قبل الحذف.</div>
@@ -3042,6 +3057,7 @@
         await saveAndSyncAll(false);
     }
     function exportSuppliersCsv() {
+        if (!isAdminUser()) { alert('هذه الميزة للأدمن فقط.'); return; }
         if (!canReadSuppliers()) return;
         const rows = Object.values(suppliers).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
         if (!rows.length) { alert('لا يوجد موردين لتصديرهم.'); return; }
@@ -3710,8 +3726,23 @@
         body.innerHTML = out.html;
         lastReportCsv = { name: title, csv: out.csv };
     }
-    function printReport() { renderReports(); if (typeof window.print === 'function') window.print(); }
+    function printSection(id, title) {
+        if (!isAdminUser()) { alert('هذه الميزة للأدمن فقط.'); return; }
+        const sec = document.getElementById(id);
+        if (!sec) return;
+        const names = { shortages: 'النواقص', purchases: 'المشتريات', returns: 'المرتجعات للمورد', accounts: 'الحسابات', reports: 'التقارير' };
+        const head = document.createElement('div');
+        head.className = 'print-only';
+        head.style.display = 'none';
+        head.innerText = `سوبر باك للصناعات الهندسية — ${title || names[currentTab] || ''} — طُبع في ${new Date().toISOString().slice(0, 10)}`;
+        if (id !== 'reports-section') sec.insertBefore(head, sec.firstChild);
+        sec.classList.add('print-target');
+        const done = () => { sec.classList.remove('print-target'); if (head.parentNode) head.parentNode.removeChild(head); };
+        try { if (typeof window.print === 'function') window.print(); } finally { done(); }
+    }
+    function printReport() { if (!isAdminUser()) { alert('هذه الميزة للأدمن فقط.'); return; } renderReports(); printSection('reports-section'); }
     function exportReportCsv() {
+        if (!isAdminUser()) { alert('هذه الميزة للأدمن فقط.'); return; }
         renderReports();
         if (!lastReportCsv || !lastReportCsv.csv.rows.length) { alert('لا توجد بيانات لتصديرها في هذا التقرير.'); return; }
         let csv = "﻿" + lastReportCsv.csv.head.map(csvCell).join(',') + "\n";
@@ -3887,6 +3918,7 @@
         await saveAndSyncAll(false);
     }
     function exportAccountsCsv() {
+        if (!isAdminUser()) { alert('هذه الميزة للأدمن فقط.'); return; }
         if (!canReadAccounts()) return;
         const rows = records.purchases.filter(r => r.accepted !== false).sort((x, y) => purchaseSortKey(y).localeCompare(purchaseSortKey(x)));
         if (!rows.length) { alert('لا توجد مشتريات لتصديرها.'); return; }
@@ -4782,6 +4814,7 @@
     }
     let mimp = null;
     function openMImportPicker() {
+        if (!isAdminUser()) { alert('هذه الميزة للأدمن فقط.'); return; }
         if (!isAdminUser()) { alert('الاستيراد من Excel متاح للأدمن فقط.'); return; }
         const f = document.getElementById('mimp-file'); if (f) f.click();
     }
@@ -4957,6 +4990,7 @@
         ]);
     }
     function exportMaterialsXlsx() {
+        if (!isAdminUser()) { alert('هذه الميزة للأدمن فقط.'); return; }
         if (!records.shortages.length && !records.purchases.length) { alert('لا توجد بيانات لتصديرها.'); return; }
         const u8 = buildMaterialsXlsx();
         downloadFileContent(u8, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `خامات_سوبرباك_${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -5107,6 +5141,7 @@
     }
 
     function exportToExcel() {
+        if (!isAdminUser()) { alert('هذه الميزة للأدمن فقط.'); return; }
         if (tabList(currentTab).length === 0) {
             alert("القائمة فارغة، لا يوجد شيء لتصديره.");
             return;
