@@ -276,7 +276,7 @@
         .card h3 { font-size: 1.05rem; color: var(--ink); }
         .form-group { margin-bottom: 12px; text-align: right; }
         label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.85rem; color: var(--steel-700); }
-        input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"], select {
+        input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"], input[type="tel"], select {
             width: 100%;
             padding: 10px 11px;
             border: 1px solid var(--steel-300);
@@ -519,6 +519,11 @@
             * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
             @page { size:A4 landscape; margin:10mm; }
         }
+        .sup-form { border-bottom:2px solid #d5dde5; padding-bottom:6px; margin-bottom:14px; }
+        .imp-line { margin:6px 0; padding:7px 10px; border-radius:6px; font-size:.88rem; background:#f1f4f8; }
+        .imp-line.ok { background:#e8f4e3; color:#2d6a1f; }
+        .imp-line.warn { background:#fff6df; color:#7a5a00; }
+        .imp-line.bad { background:#fdeceb; color:#a32a1f; }
         .sup-card { border:1px solid #d5dde5; border-inline-start:6px solid #3d6b2e; border-radius:8px; background:#fff; margin-top:10px; padding:10px 12px; }
         .sup-card.off { border-inline-start-color:#b3362a; opacity:.85; }
         .sup-card.star { border-inline-start-color:#e8a317; }
@@ -714,6 +719,8 @@
                 <button class="btn btn-primary" onclick="exportBackup()">نسخ احتياطي للبيانات (JSON)</button>
                 <button class="btn btn-warning" id="restore-btn" onclick="triggerRestoreFile()">استعادة نسخة احتياطية</button>
                 <input type="file" id="restore-file-input" accept=".json,application/json" style="display:none;" onchange="importBackup(event)">
+                <button class="btn btn-success admin-only" onclick="openMImportPicker()">📥 استيراد بيانات من Excel (.xlsm / .xlsx)</button>
+                <input type="file" id="mimp-file" accept=".xlsx,.xlsm" style="display:none;" onchange="mimpFileChosen(this)">
                 <p class="helper-note">
                     يحفظ «النسخ الاحتياطي» جميع النواقص والمشتريات والأشكال والخامات في ملف على هاتفك لنقلها أو استرجاعها لاحقاً.
                 </p>
@@ -780,6 +787,10 @@
                         <label>وحدة الشراء الثابتة للشكل:</label>
                         <select id="new-shape-unit"><option value="pc">قطعة</option><option value="m">متر</option></select>
                     </div>
+                    <div class="form-group">
+                        <label>ترتيب الأبعاد عند كشف التكرار:</label>
+                        <select id="new-shape-order"><option value="u">لا يهم (20×10 مثل 10×20)</option><option value="o">مهم (قطر ثم سمك…)</option></select>
+                    </div>
                     <button class="btn btn-success" onclick="addNewShape()">إضافة الشكل</button>
 
                     <div id="edit-shape-panel" class="edit-panel" style="display:none;">
@@ -797,6 +808,10 @@
                             <label>وحدة الشراء الثابتة للشكل:</label>
                             <select id="edit-shape-unit"><option value="pc">قطعة</option><option value="m">متر</option></select>
                         </div>
+                        <div class="form-group">
+                        <label>ترتيب الأبعاد عند كشف التكرار:</label>
+                        <select id="edit-shape-order"><option value="u">لا يهم (20×10 مثل 10×20)</option><option value="o">مهم (قطر ثم سمك…)</option></select>
+                    </div>
                         <div class="btn-row">
                             <button class="btn btn-primary" onclick="saveEditedShape()">حفظ التعديل</button>
                             <button class="btn btn-secondary" onclick="cancelEditShape()">إلغاء</button>
@@ -818,7 +833,7 @@
     <div class="recv-box">
         <h3>تسعير عملية شراء</h3>
         <div class="recv-sub" id="acc-sub"></div>
-        <div class="form-group"><label>المورد (مطلوب):</label><div class="ex-row"><select id="acc-supplier"></select><button type="button" class="btn btn-ghost" onclick="refreshAccSuppliers()" title="تحديث القائمة">↻</button><a class="btn btn-ghost" href="../Sourcedata/" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap;">+ مورد جديد ↗</a></div></div>
+        <div class="form-group"><label>المورد (مطلوب):</label><input type="text" id="acc-sup-search" autocomplete="off" placeholder="🔍 اكتب حروفاً من اسم المورد للبحث..." oninput="fillAccSuppliers(document.getElementById('acc-supplier').value, true)" style="margin-bottom:6px;"><div class="ex-row"><select id="acc-supplier"></select><button type="button" class="btn btn-ghost" onclick="refreshAccSuppliers()" title="تحديث القائمة">↻</button><a class="btn btn-ghost" href="../Sourcedata/" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap;">+ مورد جديد ↗</a></div></div>
         <div class="form-group"><label>رقم الفاتورة (مطلوب):</label><input type="text" id="acc-invoice" required maxlength="60"></div>
         <div class="form-group"><label>تحديد نوع السعر (مطلوب):</label>
             <select id="acc-basis" onchange="accAutoQty(true)"><option value="">— اختر كيلو / متر / قطعة —</option><option value="kg">كيلو</option><option value="m">متر</option><option value="pc">قطعة</option></select></div>
@@ -880,6 +895,15 @@
     </div>
 </div>
 
+<div id="mimp-modal" class="recv-overlay" onclick="if(event.target===this)mimpClose()">
+    <div class="recv-box">
+        <h3>استيراد بيانات الخامات من Excel</h3>
+        <div class="form-group"><label>الشيت المطلوب:</label><select id="mimp-sheet" onchange="mimpSheetChanged()"></select></div>
+        <div id="mimp-summary"></div>
+        <p class="helper-note">الصفوف التي حالتها «وصلت» تُسجَّل في المشتريات والباقي في النواقص. أي عمود ليس له حقل في البرنامج يُتجاهل. الأوزان تُحسب من جديد.</p>
+        <div class="btn-row"><button type="button" id="mimp-go" class="btn btn-success" onclick="mimpConfirm()">استيراد</button><button type="button" class="btn btn-secondary" onclick="mimpClose()">إلغاء</button></div>
+    </div>
+</div>
 <div id="recv-modal" class="recv-overlay" onclick="if(event.target===this)closeReceive()">
     <div class="recv-box">
         <h3>استلام الخامة</h3>
@@ -927,7 +951,7 @@
     const USER_NAMES = {};
 
     const APP_FULL_NAME = "سوبرباك - تسجيل خامات ماكينات التعبئة والتغليف";
-    const ALLOWED_UNITS = ["mm", "cm", "m"];
+    const ALLOWED_UNITS = ["mm", "cm", "m", "inch"];
     const STORAGE_KEYS = {
         shapes: 'ws_shapes_v3',
         materials: 'ws_materials_v3',
@@ -952,7 +976,8 @@
         "لوح": ["عرض", "طول", "سمك"],
         "شريحة": ["عرض", "طول", "سمك"],
         "مربع": ["عرض", "طول"],
-        "علبة": ["عرض", "ارتفاع", "سمك", "طول"],
+        "علبة": ["عرض", "سمك", "طول"],
+        "علبة مستطيلة": ["عرض", "ارتفاع", "سمك", "طول"],
         "كمرة U": ["عرض", "سمك", "ارتفاع", "طول"],
         "زاوية": ["عرض", "سمك", "طول"]
     };
@@ -1444,7 +1469,7 @@
     const DEFAULT_SHAPE_UNITS = {
         "ماسورة": "m", "ماسورة استيم": "m", "ماسورة سملس": "m", "ماسورة لحام": "m",
         "فلانشة": "pc", "اكس براس": "pc", "عمود": "m", "مسدس": "m", "طنابير": "pc",
-        "خوصة": "m", "خوص/ة": "m", "لوح": "pc", "شريحة": "pc", "مربع": "m", "علبة": "pc",
+        "خوصة": "m", "خوص/ة": "m", "لوح": "pc", "شريحة": "pc", "مربع": "m", "علبة": "pc", "علبة مستطيلة": "pc",
         "كمرة U": "m", "زاوية": "m", "زوية": "m"
     };
     function shapeUnit(name) {
@@ -1846,7 +1871,7 @@
             if (d > 0) newMats[decKey(k)] = d;
         });
         const newUnits = {};
-        Object.keys(maps.shapeUnits).forEach(k => { const v = maps.shapeUnits[k]; if (v === 'm' || v === 'pc') newUnits[decKey(k)] = v; });
+        Object.keys(maps.shapeUnits).forEach(k => { const v = maps.shapeUnits[k]; const dk = decKey(k); if (dk.charAt(0) === '~' ? (v === 'u' || v === 'o') : (v === 'm' || v === 'pc')) newUnits[dk] = v; });
         shapeUnits = newUnits;
         const newAcc = {}, newInv = {};
         if (canReadAccounts()) Object.keys(maps.accounts).forEach(k => {
@@ -2039,6 +2064,7 @@
             const li = el && (el.tagName === 'LI' ? el : (el.closest ? el.closest('li') : null));
             if (li && li.parentNode) li.parentNode.removeChild(li);
         });
+        const sl = document.getElementById('li-sd-settings'); if (sl) sl.style.display = canAdminSuppliers() ? '' : 'none';
         applyAccountsVisibility();
         switchTab('suppliers');
     }
@@ -2105,6 +2131,7 @@
                         <option value="mm">mm</option>
                         <option value="cm">cm</option>
                         <option value="m">m</option>
+                        <option value="inch">inch</option>
                     </select>
                 </div>
             </div>
@@ -2114,6 +2141,7 @@
     function toCm(val, unit) {
         if (unit === 'mm') return val / 10;
         if (unit === 'm') return val * 100;
+        if (unit === 'inch') return val * 2.54;
         return val;
     }
 
@@ -2131,7 +2159,7 @@
                 const colonIdx = clean.indexOf(':');
                 const name = colonIdx > -1 ? clean.slice(0, colonIdx).trim() : '';
                 const rest = colonIdx > -1 ? clean.slice(colonIdx + 1).trim() : clean;
-                const match = rest.match(/([0-9.]+)\s*(mm|cm|m)?/i);
+                const match = rest.match(/([0-9.]+)\s*(mm|cm|m|inch)?/i);
                 const val = match ? parseFloat(match[1]) : 0;
                 const unit = match && match[2] ? match[2].toLowerCase() : 'cm';
                 return { name, cm: toCm(val, unit) };
@@ -2140,36 +2168,37 @@
         return [];
     }
 
+    // الأشكال التي لا يهم فيها ترتيب أبعاد المقطع (عرض/سمك/ارتفاع) عند كشف التكرار — الأدمن يغيّرها لكل شكل
+    const DEFAULT_ORDER_FREE = ["خوصة", "خوص/ة", "مربع", "لوح", "شريحة", "زاوية", "علبة", "علبة مستطيلة", "مسدس"];
+    function shapeOrderFree(name) {
+        const f = shapeUnits['~' + name];
+        if (f === 'u') return true;
+        if (f === 'o') return false;
+        const n = normalizeAr(name);
+        return DEFAULT_ORDER_FREE.some(k => normalizeAr(k) === n);
+    }
+    function isLengthDim(name) { return /^(ال)?طول$/.test(String(name || '').trim()); }
+    // مفتاح المقارنة: للأشكال «الترتيب لا يهم» تُرتَّب أبعاد المقطع تصاعدياً ويُقارن الطول منفصلاً
+    function dimsKeyFor(shape, cmList) {
+        const r = (x) => String(Math.round((Number(x) || 0) * 1000) / 1000);
+        if (!shapeOrderFree(shape)) return cmList.map(d => r(d.cm)).join('|');
+        const len = cmList.filter(d => isLengthDim(d.name)).map(d => r(d.cm));
+        const rest = cmList.filter(d => !isLengthDim(d.name)).map(d => Number(d.cm) || 0).sort((x, y) => x - y).map(r);
+        return rest.join('|') + '#' + len.join('|');
+    }
     function findDuplicateInShortages(candidateShape, candidateMaterial, candidateDimsList, excludeId) {
         const candidateCmDims = candidateDimsList.map(d => ({
             name: d.name,
             cm: toCm(parseFloat(d.value) || 0, d.unit)
         }));
-
+        const candKey = dimsKeyFor(candidateShape, candidateCmDims);
         for (let i = 0; i < records.shortages.length; i++) {
             const existing = records.shortages[i];
             if (excludeId && existing.id === excludeId) continue;
-            if (existing.shape !== candidateShape || existing.material !== candidateMaterial) {
-                continue;
-            }
-
+            if (existing.shape !== candidateShape || existing.material !== candidateMaterial) continue;
             const existingCmDims = getNormalizedDimensionsCm(existing);
-            if (existingCmDims.length !== candidateCmDims.length) {
-                continue;
-            }
-
-            let allDimsMatchInCm = true;
-            for (let j = 0; j < candidateCmDims.length; j++) {
-                const diff = Math.abs(existingCmDims[j].cm - candidateCmDims[j].cm);
-                if (diff > 0.0001) {
-                    allDimsMatchInCm = false;
-                    break;
-                }
-            }
-
-            if (allDimsMatchInCm) {
-                return existing;
-            }
+            if (existingCmDims.length !== candidateCmDims.length) continue;
+            if (dimsKeyFor(candidateShape, existingCmDims) === candKey) return existing;
         }
         return null;
     }
@@ -2256,7 +2285,7 @@
 
             if (!ALLOWED_UNITS.includes(unitVal)) {
                 showValidationError(
-                    `وحدة القياس لبُعد "${dimName}" غير محددة بشكل صحيح: يرجى اختيار وحدة (mm أو cm أو m).`,
+                    `وحدة القياس لبُعد "${dimName}" غير محددة بشكل صحيح: يرجى اختيار وحدة (mm أو cm أو m أو inch).`,
                     unitSelects[i]
                 );
                 return null;
@@ -2328,7 +2357,7 @@
         else if (shape === "لوح" || shape === "خوصة" || shape === "شريحة") {
             volumeCm3 = width * thickness * length;
         }
-        else if (shape === "علبة") {
+        else if (shape === "علبة" || shape === "علبة مستطيلة") {
             const wIn = Math.max(0, width - (2 * thickness));
             const hIn = Math.max(0, height - (2 * thickness));
             volumeCm3 = Math.max(0, (width * height) - (wIn * hIn)) * length;
@@ -2391,17 +2420,28 @@
         if (repSec) repSec.style.display = 'none';
         const supSec = document.getElementById('suppliers-section');
         if (supSec) supSec.style.display = 'none';
+        const sdSet = document.getElementById('sdsettings-section');
+        if (sdSet) sdSet.style.display = 'none';
+        if (tab === 'sdsettings' && !(APP_MODE === 'sourcedata' && canAdminSuppliers())) tab = currentTab = 'suppliers';
         if ((tab === 'accounts' || tab === 'reports') && !canReadAccounts()) tab = currentTab = 'shortages';
         if (tab === 'suppliers' && !canReadSuppliers() && APP_MODE !== 'sourcedata') tab = currentTab = 'shortages';
 
         const _ct = document.querySelector('.container'); if (_ct && _ct.classList) _ct.classList.toggle('wide', tab === 'reports');
         const _rp = document.getElementById('tab-reports'); if (_rp) _rp.classList.toggle('active-parent', tab === 'reports');
-        if (tab === 'suppliers') {
+        if (tab === 'sdsettings') {
+            const b = document.getElementById('tab-sd-settings'); if (b) b.classList.add('active');
+            mainForm.style.display = 'none';
+            recordsSec.style.display = 'none';
+            adminSec.style.display = 'none';
+            sdSet.style.display = 'block';
+            fillListsForm();
+        } else if (tab === 'suppliers') {
             const b = document.getElementById('tab-suppliers'); if (b) b.classList.add('active');
             mainForm.style.display = 'none';
             recordsSec.style.display = 'none';
             adminSec.style.display = 'none';
             supSec.style.display = 'block';
+            if (APP_MODE === 'sourcedata' && supEditId === null && canWriteSuppliers()) openSupplierEdit(null);
             renderSuppliers();
         } else if (tab === 'reports') {
             setReportsOpen(true);
@@ -2481,7 +2521,8 @@
 
             const errorBox = document.getElementById('validation-error-box');
             errorBox.style.display = 'block';
-            errorBox.innerHTML = `⚠️ هذه الخامة مسجلة من قبل في النواقص بنفس الشكل (${validated.shape}) ونوع الخامة (${validated.material}) ونفس الأبعاد بالـ سم (${cmSummary}).<br><span style="font-weight:400; font-size:0.82rem;">المسجل مسبقاً: ${duplicate.dimensions} — لن يتم تسجيل البند مكرراً.</span>`;
+            const sameOrder = getNormalizedDimensionsCm(duplicate).every((d, i) => Math.abs(d.cm - toCm(parseFloat(validated.dimensionsList[i].value) || 0, validated.dimensionsList[i].unit)) < 0.0001);
+            errorBox.innerHTML = `⚠️ هذه الخامة مسجلة من قبل في النواقص بنفس الشكل (${validated.shape}) ونوع الخامة (${validated.material}) ونفس الأبعاد بالـ سم (${cmSummary}).<br><span style="font-weight:400; font-size:0.82rem;">المسجل مسبقاً: ${duplicate.dimensions}${sameOrder ? '' : ' — <b>نفس الصنف بترتيب أبعاد مختلف</b>'} — لن يتم تسجيل البند مكرراً.</span>`;
             errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
@@ -2712,7 +2753,11 @@
         supEditId = id; supQuickFromPricing = !!fromPricing;
         const x = id ? suppliers[id] : null;
         if (id && !x) return;
-        document.getElementById('sup-title').innerText = x ? 'تعديل مورد' : 'مورد جديد';
+        document.getElementById('sup-title').innerText = x ? 'تعديل مورد: ' + x.name : (APP_MODE === 'sourcedata' ? 'إضافة مورد جديد' : 'مورد جديد');
+        if (APP_MODE === 'sourcedata') {
+            const sb = document.getElementById('sup-save-btn'); if (sb) sb.innerText = x ? 'حفظ التعديل' : '+ إضافة المورد';
+            const cb = document.getElementById('sup-cancel-btn'); if (cb) cb.innerText = x ? 'إلغاء التعديل' : 'مسح الحقول';
+        }
         const nm = document.getElementById('sup-name');
         nm.value = x ? x.name : '';
         nm.disabled = !!x && !canAdminSuppliers();
@@ -2723,9 +2768,17 @@
         set('sup-desc', x && x.description); set('sup-dealing', x ? x.dealing : 'ok'); set('sup-acc', x && x.accountStatus);
         set('sup-tax', x && x.tax ? x.tax : ''); set('sup-check', x && x.checkName); set('sup-notes', x && x.notes);
         document.getElementById('sup-err').innerText = '';
+        if (APP_MODE === 'sourcedata') {
+            const fc = document.getElementById('sup-form-card');
+            if (x && fc && fc.scrollIntoView) { try { fc.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
+            return;
+        }
         document.getElementById('sup-modal').style.display = 'flex';
     }
-    function closeSupplierEdit() { supEditId = null; const m = document.getElementById('sup-modal'); if (m) m.style.display = 'none'; }
+    function closeSupplierEdit() {
+        if (APP_MODE === 'sourcedata') { supEditId = null; if (canWriteSuppliers()) openSupplierEdit(null); return; }
+        supEditId = null; const m = document.getElementById('sup-modal'); if (m) m.style.display = 'none';
+    }
     function supUseMyLocation() {
         const err = document.getElementById('sup-err');
         if (!navigator.geolocation) { err.innerText = 'المتصفح لا يدعم تحديد الموقع.'; return; }
@@ -2776,6 +2829,7 @@
         }
         const fromPricing = supQuickFromPricing;
         closeSupplierEdit();
+        const sm = document.getElementById('sup-msg'); if (sm) { sm.innerText = '✅ تم حفظ المورد «' + name + '»'; setTimeout(() => { sm.innerText = ''; }, 5000); }
         renderSuppliers();
         if (fromPricing) {
             const sel = document.getElementById('acc-supplier');
@@ -2795,11 +2849,15 @@
         renderSuppliers();
         await saveAndSyncAll(false);
     }
-    function openListsEdit() {
-        if (!canAdminSuppliers()) return;
+    function fillListsForm() {
         document.getElementById('lst-places').value = supList('places').join('\n');
         document.getElementById('lst-types').value = supList('itemTypes').join('\n');
-        document.getElementById('lists-modal').style.display = 'flex';
+        const m = document.getElementById('lst-msg'); if (m) m.innerText = '';
+    }
+    function openListsEdit() {
+        if (!canAdminSuppliers()) return;
+        fillListsForm();
+        const m = document.getElementById('lists-modal'); if (m) m.style.display = 'flex';
     }
     function closeListsEdit() { const m = document.getElementById('lists-modal'); if (m) m.style.display = 'none'; }
     async function saveLists() {
@@ -2813,6 +2871,7 @@
         queueLog('supplier_lists', 'تعديل قوائم اختيارات الموردين');
         closeListsEdit();
         renderSuppliers();
+        const lm = document.getElementById('lst-msg'); if (lm) lm.innerText = '✅ تم حفظ القوائم — تظهر لكل المستخدمين.';
         await saveAndSyncAll(false);
     }
     function exportSuppliersCsv() {
@@ -2829,11 +2888,19 @@
         try { await pullShared(true); } catch (e) {}
         fillAccSuppliers(cur);
     }
-    function fillAccSuppliers(selectedId) {
+    function fillAccSuppliers(selectedId, fromSearch) {
         const sel = document.getElementById('acc-supplier');
         if (!sel) return;
-        const ids = Object.keys(suppliers).sort((a, b) => suppliers[a].name.localeCompare(suppliers[b].name, 'ar'));
-        sel.innerHTML = `<option value="">${ids.length ? '— اختر المورد —' : 'لا يوجد موردين — أضف مورداً'}</option>` +
+        const box = document.getElementById('acc-sup-search');
+        if (box && !fromSearch) box.value = '';
+        const tokens = normalizeAr(box ? box.value : '').split(' ').filter(Boolean);
+        const all = Object.keys(suppliers).sort((a, b) => suppliers[a].name.localeCompare(suppliers[b].name, 'ar'));
+        const ids = tokens.length ? all.filter(id => id === selectedId || tokens.every(t => normalizeAr(suppliers[id].name).includes(t))) : all;
+        if (tokens.length) {
+            const hits = ids.filter(id => id !== selectedId || tokens.every(t => normalizeAr(suppliers[id].name).includes(t)));
+            if (hits.length === 1) selectedId = hits[0];
+        }
+        sel.innerHTML = `<option value="">${all.length ? (ids.length ? '— اختر المورد —' : 'لا يوجد مورد مطابق') : 'لا يوجد موردين — أضف مورداً'}</option>` +
             ids.map(id => `<option value="${id}" ${id === selectedId ? 'selected' : ''}>${escapeHtml(suppliers[id].name)}${suppliers[id].dealing === 'no' ? ' (متوقف)' : ''}</option>`).join('');
         if (selectedId) sel.value = selectedId;
     }
@@ -2984,7 +3051,7 @@
             const opt = (u) => `<option value="${u}" ${v.unit === u ? 'selected' : ''}>${u}</option>`;
             return `<div class="dim-cell"><label>${escapeHtml(n)}</label><div class="dim-row">
                 <input type="number" step="any" min="0.001" class="ed-dim-val" data-name="${escapeHtml(n)}" value="${escapeHtml(v.value)}" inputmode="decimal">
-                <select class="ed-dim-unit">${opt('mm')}${opt('cm')}${opt('m')}</select></div></div>`;
+                <select class="ed-dim-unit">${opt('mm')}${opt('cm')}${opt('m')}${opt('inch')}</select></div></div>`;
         }).join('');
     }
     function onEdShapeChange() {
@@ -3689,7 +3756,7 @@
             const i = part.indexOf(':');
             const k = i > -1 ? part.slice(0, i).trim() : '';
             const rest = i > -1 ? part.slice(i + 1).trim() : part;
-            const m = rest.match(/^([0-9.]+)\s*(mm|cm|m)?$/i);
+            const m = rest.match(/^([0-9.]+)\s*(mm|cm|m|inch)?$/i);
             return m ? { k: k, v: m[1], u: m[2] || '' } : { k: k, v: rest, u: '' };
         });
     }
@@ -4043,6 +4110,7 @@
         const beforeUnits = Object.assign({}, shapeUnits);
         shapes[shapeName] = dimsArray;
         shapeUnits[shapeName] = document.getElementById('new-shape-unit').value === 'm' ? 'm' : 'pc';
+        shapeUnits['~' + shapeName] = document.getElementById('new-shape-order').value === 'o' ? 'o' : 'u';
         queueMapDiff('shapes', beforeShapes, shapes);
         queueMapDiff('shapeUnits', beforeUnits, shapeUnits);
         queueLog('shape_add', `إضافة شكل: ${shapeName} (${dimsArray.join(' / ')}) — وحدة الشراء: ${unitLabel(shapeUnits[shapeName])}`);
@@ -4062,6 +4130,7 @@
         document.getElementById('edit-shape-name').value = shapeName;
         document.getElementById('edit-shape-dims').value = (shapes[shapeName] || []).join(', ');
         document.getElementById('edit-shape-unit').value = shapeUnit(shapeName);
+        document.getElementById('edit-shape-order').value = shapeOrderFree(shapeName) ? 'u' : 'o';
         const panel = document.getElementById('edit-shape-panel');
         panel.style.display = 'block';
         panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4097,8 +4166,9 @@
         const beforeShapes = Object.assign({}, shapes);
         const beforeUnits = Object.assign({}, shapeUnits);
         const newUnit = document.getElementById('edit-shape-unit').value === 'm' ? 'm' : 'pc';
-        delete shapeUnits[oldName];
+        delete shapeUnits[oldName]; delete shapeUnits['~' + oldName];
         shapeUnits[newName] = newUnit;
+        shapeUnits['~' + newName] = document.getElementById('edit-shape-order').value === 'o' ? 'o' : 'u';
         const updatedShapes = {};
         Object.keys(shapes).forEach(key => {
             if (key === oldName) {
@@ -4146,7 +4216,7 @@
         const beforeShapes = Object.assign({}, shapes);
         const beforeUnits = Object.assign({}, shapeUnits);
         delete shapes[shapeName];
-        delete shapeUnits[shapeName];
+        delete shapeUnits[shapeName]; delete shapeUnits['~' + shapeName];
         queueMapDiff('shapes', beforeShapes, shapes);
         queueMapDiff('shapeUnits', beforeUnits, shapeUnits);
         queueLog('shape_delete', `حذف شكل: ${shapeName}`);
@@ -4160,6 +4230,364 @@
         renderAdminLists();
     }
 
+    // ===== IMPORT-LIB START =====
+    async function inflateRaw(u8) {
+        const ds = new DecompressionStream('deflate-raw');
+        const stream = new Blob([u8]).stream().pipeThrough(ds);
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    async function unzipFiles(buf, wanted) {
+        const u8 = new Uint8Array(buf), dv = new DataView(buf);
+        let e = -1;
+        for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; } }
+        if (e < 0) throw new Error('الملف ليس xlsx صالحاً');
+        const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+        const dec = new TextDecoder(); const out = {};
+        for (let k = 0; k < n; k++) {
+            if (dv.getUint32(p, true) !== 0x02014b50) break;
+            const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+            const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+            const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+            p += 46 + nl + el + cl;
+            if (!wanted(name)) continue;
+            const lnl = dv.getUint16(lo + 26, true), lel = dv.getUint16(lo + 28, true);
+            const data = u8.subarray(lo + 30 + lnl + lel, lo + 30 + lnl + lel + csize);
+            out[name] = dec.decode(method === 0 ? data : await inflateRaw(data));
+        }
+        return out;
+    }
+    function xmlUnesc(s) {
+        return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+            .replace(/&#(\d+);/g, (m, c) => String.fromCharCode(+c)).replace(/&#x([0-9a-fA-F]+);/g, (m, c) => String.fromCharCode(parseInt(c, 16))).replace(/&amp;/g, '&');
+    }
+    function xmlTexts(s) {
+        const out = []; const re = /<t\b[^>]*>([\s\S]*?)<\/t>/g; let m;
+        while ((m = re.exec(s))) out.push(xmlUnesc(m[1]));
+        return out.join('');
+    }
+    function xlsxColIdx(ref) {
+        const m = /^([A-Z]+)/.exec(ref); let n = 0;
+        for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64;
+        return n - 1;
+    }
+    async function readXlsxBook(buf) {
+        const files = await unzipFiles(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^\/]+\.xml)$/.test(n));
+        const wb = files['xl/workbook.xml'], rels = files['xl/_rels/workbook.xml.rels'];
+        const sheets = [];
+        if (wb && rels) {
+            const relTags = rels.match(/<Relationship\b[^>]*>/g) || [];
+            (wb.match(/<sheet\b[^>]*>/g) || []).forEach((tag, i) => {
+                const rid = /r:id="([^"]+)"/.exec(tag), nm = /\bname="([^"]*)"/.exec(tag);
+                const rt = rid && relTags.find(t => t.indexOf('Id="' + rid[1] + '"') >= 0);
+                const tm = rt && /Target="([^"]+)"/.exec(rt);
+                if (!tm) return;
+                const path = 'xl/' + tm[1].replace(/^\/?(xl\/)?/, '');
+                if (files[path]) sheets.push({ name: nm ? xmlUnesc(nm[1]) : 'Sheet' + (i + 1), path, hidden: /state="(hidden|veryHidden)"/.test(tag) });
+            });
+        }
+        if (!sheets.length) Object.keys(files).filter(k => /^xl\/worksheets\//.test(k)).sort().forEach((k, i) => sheets.push({ name: 'Sheet' + (i + 1), path: k, hidden: false }));
+        if (!sheets.length) throw new Error('لم أجد ورقة بيانات داخل الملف');
+        const ss = [];
+        if (files['xl/sharedStrings.xml']) {
+            const re = /<si\b[^>]*>([\s\S]*?)<\/si>/g; let m;
+            while ((m = re.exec(files['xl/sharedStrings.xml']))) ss.push(xmlTexts(m[1]));
+        }
+        const rowsOf = (idx) => {
+            const xml = files[sheets[idx].path]; const rows = [];
+            const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g; let rm;
+            while ((rm = rowRe.exec(xml))) {
+                const row = []; const cRe = /<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g; let cm;
+                while ((cm = cRe.exec(rm[1]))) {
+                    const ref = /\br="([A-Z]+\d+)"/.exec(cm[1]); if (!ref) continue;
+                    const t = (/\bt="(\w+)"/.exec(cm[1]) || [])[1];
+                    const body = cm[3] || '';
+                    let val = '';
+                    if (t === 'inlineStr') val = xmlTexts(body);
+                    else { const v = /<v>([\s\S]*?)<\/v>/.exec(body); if (v) val = t === 's' ? (ss[+v[1]] || '') : xmlUnesc(v[1]); }
+                    row[xlsxColIdx(ref[1])] = val;
+                }
+                rows.push(Array.from(row, x => x === undefined ? '' : String(x)));
+            }
+            return rows;
+        };
+        return { sheets, rowsOf };
+    }
+    async function readXlsxRows(buf, idx) { const bk = await readXlsxBook(buf); return bk.rowsOf(idx || 0); }
+    function decodeCsvBuffer(buf) {
+        try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^﻿/, ''); }
+        catch (e) { return new TextDecoder('windows-1256').decode(buf); }
+    }
+    function parseCsvRows(text) {
+        const first = text.split(/\r?\n/)[0] || '';
+        const delim = [',', ';', '\t'].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+        const rows = []; let row = [], cur = '', q = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+            else if (ch === '"') q = true;
+            else if (ch === delim) { row.push(cur); cur = ''; }
+            else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+            else cur += ch;
+        }
+        if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+        return rows;
+    }
+    // ===== استيراد بيانات الخامات من Excel (xlsm / xlsx) =====
+    function mNorm(s) { return normalizeAr(s).replace(/[\s:().\-_\/\\]/g, ''); }
+    function mLev(a, b) {
+        const m = a.length, n = b.length; if (Math.abs(m - n) > 1) return 2;
+        const d = []; for (let i = 0; i <= m; i++) { d[i] = [i]; } for (let j = 1; j <= n; j++) d[0][j] = j;
+        for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        return d[m][n];
+    }
+    function mFuzzy(name, candidates) {
+        const n = mNorm(name); if (!n) return null;
+        const ex = candidates.find(c => mNorm(c) === n); if (ex !== undefined) return ex;
+        if (n.length < 4) return null;
+        const digits = (x) => (x.match(/\d+/g) || []).join('|');
+        const near = candidates.filter(c => { const k = mNorm(c); return Math.max(k.length, n.length) >= 5 && k[0] === n[0] && mLev(k, n) <= 1 && digits(k) === digits(n); });
+        return near.length === 1 ? near[0] : null;
+    }
+    const MIMP_COLS = {
+        shape: ['الخامة', 'الشكل'], size: ['مقاس الخامة'], material: ['نوع الخامة'], qtyText: ['الكمية المطلوبة'], arrivedFlag: ['حالة الوصول'],
+        arrival: ['تاريخ الوصول'], d1v: ['DWtextbox'], d1u: ['Dipth/widU'], d2v: ['Ttextbox'], d2u: ['TichU'], d3v: ['Ltextbox'], d3u: ['lenU'], qv: ['Qtextbox'], qu: ['QuanU'],
+        regDate: ['تاريخ التسجيل'], urgent: ['صنف مستعجل'], actual: ['العدد الفعلى للشراء'], actualUnit: ['الوحدة للعدد الفعلى'], quality: ['علامة الجودة'],
+        recvNote: ['ملاحظات الاستلام'], unitPrice: ['السعر الواحد'], supplier: ['المورد'], invoice: ['رقم الفاتورة'], priceType: ['تحديد نوع السعر كيلو/متر/قطعة'],
+        realWeight: ['الوزن الحقيقي بالكيلو'], invNote: ['ملاحظات على الفاتورة'], returned: ['تم الاستبدال/الرجوع']
+    };
+    // أسماء أبعاد كل صنف في ملف Excel الأصلي (تُقرأ من شيت StandardDefi إن وُجد، وإلا هذه القيم)
+    const MIMP_BUILTIN_DIMS = {
+        'خوص/ة': [['العرض', 'mm'], ['تخانه', 'mm'], ['الطول', 'm']], 'لوح': [['العرض', 'm'], ['الطول', 'm'], ['التخانة', 'mm']],
+        'شريحة': [['العرض', 'mm'], ['التخانة', 'mm'], ['الطول', 'cm']], 'مربع': [['العرض', 'mm'], ['ارتفاع', 'mm'], ['الطول', 'm']],
+        'علبة': [['العرض', 'cm'], ['التخانة', 'mm'], ['الطول', 'm']], 'كمرة U': [['العرض', 'cm'], ['التخانة', 'mm'], ['ارتفاع', 'cm']],
+        'زوية': [['العرض', 'inch'], ['التخانة', 'mm'], ['الطول', 'm']], 'ماسورة': [['القطر', 'mm'], ['التخانة', 'mm'], ['الطول', 'm']],
+        'ماسورة استيم': [['القطر', 'mm'], ['التخانة', 'mm'], ['الطول', 'm']], 'ماسورة سملس': [['القطر', 'mm'], ['التخانة', 'mm'], ['الطول', 'm']],
+        'ماسورة لحام': [['القطر', 'mm'], ['التخانة', 'mm'], ['الطول', 'm']], 'فلانشة': [['القطر', 'mm'], ['التخانة', 'mm']],
+        'عمود': [['القطر', 'mm'], ['الطول', 'm']], 'مسدس': [['القطر', 'mm'], ['الطول', 'm']], 'طنابير': [['القطر', 'mm'], ['التخانة', 'mm']]
+    };
+    function mCanonDim(n) {
+        const t = mNorm(n).replace(/^ال/, '');
+        if (/^(سمك|تخانه)$/.test(t)) return 'سمك';
+        if (/^(عرض|قطر|طول|ارتفاع)$/.test(t)) return t;
+        return t;
+    }
+    function mTick(v) { const t = String(v === undefined || v === null ? '' : v).trim(); return /^(ü|✔|✓|√|true|1|نعم|وصل|تم)$/i.test(t); }
+    function mDate(v) {
+        v = String(v === undefined || v === null ? '' : v).trim(); if (!v) return '';
+        if (/^\d+(\.\d+)?$/.test(v)) { const n = parseFloat(v); if (n > 20000 && n < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86400000).toISOString().slice(0, 10); return ''; }
+        let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+        m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/.exec(v); if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+        return '';
+    }
+    function mNum(v) { const n = parseFloat(String(v === undefined || v === null ? '' : v).replace(/,/g, '.').replace(/[^\d.\-]/g, '')); return isNaN(n) ? NaN : n; }
+    function mUnit(u) {
+        const t = String(u || '').trim().toLowerCase();
+        if (t === 'mm' || t === 'مم') return 'mm'; if (t === 'cm' || t === 'سم') return 'cm'; if (t === 'm' || t === 'متر') return 'm';
+        if (t === 'inch' || t === 'in' || t === '"' || t === 'انش' || t === 'بوصة') return 'inch';
+        return '';
+    }
+    function mFindHeader(rows) {
+        const syn = {}; Object.keys(MIMP_COLS).forEach(k => MIMP_COLS[k].forEach(s => { syn[mNorm(s)] = k; }));
+        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+            const cols = {}; let hits = 0;
+            rows[r].forEach((h, i) => { const k = syn[mNorm(h)]; if (k) { (cols[k] = cols[k] || []).push(i); hits++; } });
+            if (hits >= 4 && cols.shape && (cols.size || cols.d1v)) return { at: r, cols, syn };
+        }
+        return null;
+    }
+    function mExcelShapeDims(book) {
+        const table = {};
+        Object.keys(MIMP_BUILTIN_DIMS).forEach(k => { table[mNorm(k)] = MIMP_BUILTIN_DIMS[k].map(x => ({ name: x[0], unit: x[1] })); });
+        const si = book ? book.sheets.findIndex(s => /standard/i.test(s.name) && /def/i.test(s.name)) : -1;
+        if (si >= 0) {
+            book.rowsOf(si).slice(1).forEach(r => {
+                if (!r[0]) return;
+                const dims = [];
+                [[1, 2], [3, 4], [5, 6]].forEach(p => { const nm = String(r[p[0]] || '').trim(); if (nm && !/اخفاء|لاغى|لاغي/.test(nm)) dims.push({ name: nm, unit: mUnit(r[p[1]]) || 'mm' }); else dims.push(null); });
+                if (dims.some(Boolean)) table[mNorm(r[0])] = dims;
+            });
+        }
+        return table;
+    }
+    // تحليل شيت واحد إلى خطة استيراد (بدون أي كتابة)
+    function mimpPlanSheet(rows, book) {
+        const plan = { shortages: [], purchases: [], accounts: [], dup: 0, unknownShapes: {}, unknownMats: {}, badRows: [], priceSkip: {}, ignoredCols: [], rowsRead: 0, header: null };
+        const hd = mFindHeader(rows);
+        if (!hd) return plan;
+        plan.header = true;
+        const used = new Set(); Object.keys(hd.cols).forEach(k => hd.cols[k].forEach(i => used.add(i)));
+        const seenIgnored = new Set();
+        rows[hd.at].forEach((h, i) => { const t = String(h || '').trim(); if (t && !used.has(i) && !seenIgnored.has(t)) { seenIgnored.add(t); plan.ignoredCols.push(t); } });
+        const exTable = mExcelShapeDims(book);
+        const shapeNames = Object.keys(shapes), matNames = Object.keys(materials);
+        const supNames = Object.keys(suppliers).map(id => ({ id, name: suppliers[id].name }));
+        const canAcc = canWriteAccounts();
+        const seenKey = new Set();
+        const get = (row, k) => { const ix = hd.cols[k]; if (!ix) return ''; for (const i of ix) { const v = row[i]; if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim(); } return ''; };
+        for (let r = hd.at + 1; r < rows.length; r++) {
+            const row = rows[r];
+            const exShape = get(row, 'shape'); if (!exShape) continue;
+            plan.rowsRead++;
+            const rowNo = r + 1;
+            const shape = mFuzzy(exShape, shapeNames);
+            if (!shape) { plan.unknownShapes[exShape] = (plan.unknownShapes[exShape] || 0) + 1; continue; }
+            const exMat = get(row, 'material');
+            const material = mFuzzy(exMat, matNames);
+            if (!material) { const k = exMat || '(فارغ)'; plan.unknownMats[k] = (plan.unknownMats[k] || 0) + 1; continue; }
+            // الأبعاد: من أعمدة الأبعاد، وإلا من نص المقاس
+            const exDims = exTable[mNorm(shape)] || exTable[mNorm(exShape)] || (() => { const k = mFuzzy(exShape, Object.keys(exTable)); return k ? exTable[mNorm(k)] : null; })() || [];
+            let raw = [['d1v', 'd1u'], ['d2v', 'd2u'], ['d3v', 'd3u']].map(p => { const v = mNum(get(row, p[0])); return isNaN(v) ? null : { value: v, unit: mUnit(get(row, p[1])) }; });
+            if (!raw.some(x => x && x.value > 0)) {
+                const toks = get(row, 'size').replace(/×/g, 'x').split(/x/i).map(t => t.trim()).filter(t => /\d/.test(t));
+                raw = toks.map(t => { const m = /^([\d.]+)\s*(mm|cm|m|inch|in|")?$/i.exec(t); return m ? { value: parseFloat(m[1]), unit: m[2] ? mUnit(m[2]) : '' } : { bad: true }; });
+                if (raw.some(x => x.bad)) { plan.badRows.push({ row: rowNo, why: 'مقاس غير مفهوم: ' + get(row, 'size') }); continue; }
+            }
+            const srcMap = {};
+            raw.forEach((x, i) => { const ed = exDims[i]; if (!x || !ed) return; const u = x.unit || ed.unit; srcMap[mCanonDim(ed.name)] = { value: x.value, unit: u }; });
+            const dimsList = []; let derr = '';
+            (shapes[shape] || []).forEach(an => {
+                if (derr) return;
+                const c = mCanonDim(an);
+                let src = srcMap[c] || (c === 'عرض' && srcMap['قطر']) || (c === 'قطر' && srcMap['عرض']) || (c === 'ارتفاع' && srcMap['عرض']) || null;
+                if (!src && c === 'طول' && /كمره u/i.test(mNorm(shape))) src = { value: 6, unit: 'm' };
+                if (!src || !(src.value > 0)) { derr = `البعد «${an}» غير موجود أو صفر`; return; }
+                let val = src.value, u = mUnit(src.unit);
+                if (!ALLOWED_UNITS.includes(u)) { derr = `وحدة البعد «${an}» غير معروفة`; return; }
+                dimsList.push({ name: an, value: val, unit: u });
+            });
+            if (derr) { plan.badRows.push({ row: rowNo, why: derr }); continue; }
+            const dimsText = dimsList.map(d => `${d.name}: ${d.value} ${d.unit}`).join(' × ');
+            const cm = {}; dimsList.forEach(d => { cm[d.name] = toCm(d.value, d.unit); });
+            let qty = mNum(get(row, 'qv')); if (!(qty > 0)) qty = mNum(get(row, 'qtyText'));
+            if (!(qty > 0)) { plan.badRows.push({ row: rowNo, why: 'الكمية غير صحيحة' }); continue; }
+            const regDate = mDate(get(row, 'regDate')), arrival = mDate(get(row, 'arrival'));
+            const urgent = mTick(get(row, 'urgent'));
+            const actualRaw = mNum(get(row, 'actual'));
+            const arrived = mTick(get(row, 'arrivedFlag')) || (actualRaw > 0 && !!arrival);
+            const dKey = dimsKeyFor(shape, getNormalizedDimensionsCm({ dimensionsList: dimsList }));
+            const wt = calculateWeightCore(shape, material, qty, cm).total;
+            const base = { shape, material, dimensions: dimsText, dimensionsList: dimsList, qty, weight: wt };
+            if (!arrived) {
+                const dupKey = 'S#' + shape + '#' + material + '#' + dKey;
+                if (seenKey.has(dupKey) || findDuplicateInShortages(shape, material, dimsList)) { plan.dup++; continue; }
+                seenKey.add(dupKey);
+                plan.shortages.push(Object.assign(base, { date: regDate || arrival || new Date().toISOString().slice(0, 10), purchaseDate: null, stars: urgent ? 5 : 3 }));
+                continue;
+            }
+            // مشتريات
+            const appUnit = shapeUnit(shape);
+            let lenM = 0; dimsList.forEach(d => { if (isLengthDim(d.name)) lenM = toCm(d.value, d.unit) / 100; });
+            let actual = actualRaw;
+            if (!(actual > 0)) actual = appUnit === 'pc' ? qty : (lenM > 0 ? Math.round(qty * lenM * 1000) / 1000 : qty);
+            else {
+                const eu = /متر|^m$/i.test(get(row, 'actualUnit')) ? 'm' : (/قطع|pc/i.test(get(row, 'actualUnit')) ? 'pc' : '');
+                if (eu && eu !== appUnit && lenM > 0) actual = Math.round((eu === 'pc' ? actual * lenM : actual / lenM) * 1000) / 1000;
+            }
+            const arr = arrival || regDate || new Date().toISOString().slice(0, 10);
+            const exists = records.purchases.some(p => p.shape === shape && p.material === material && p.arrivalDate === arr && Number(p.actualQty) === actual && dimsKeyFor(shape, getNormalizedDimensionsCm(p)) === dKey);
+            if (exists) { plan.dup++; continue; }
+            const rec = Object.assign(base, { date: regDate || arr, purchaseDate: arr, arrivalDate: arr, actualQty: actual, unit: appUnit, stars: urgent ? 5 : 3 });
+            const q = get(row, 'quality');
+            if (mTick(q)) rec.accepted = true; else if (/^(û|✘|×|x|لا)$/i.test(q) || get(row, 'returned')) rec.accepted = false;
+            const rn = get(row, 'recvNote'); if (rn && rn !== '(blank)') rec.receiveNote = rn;
+            // التسعير (إن وُجد المورد في القائمة المشتركة)
+            const price = mNum(get(row, 'unitPrice'));
+            let acc = null;
+            if (price > 0) {
+                const why = (m) => { plan.priceSkip[m] = (plan.priceSkip[m] || 0) + 1; };
+                const supN = get(row, 'supplier'); const sup = supNames.find(s => mNorm(s.name) === mNorm(supN));
+                const invoice = get(row, 'invoice');
+                const pt = get(row, 'priceType'); const basis = /كيلو|kg/i.test(pt) ? 'kg' : (/متر|^m$/i.test(pt) ? 'm' : (/قطع|pc/i.test(pt) ? 'pc' : ''));
+                // عمود «الوزن الحقيقي» في ملف Excel يحمل الكمية المحاسب عليها بنوع السعر (كيلو / قطع / متر)
+                let billed = mNum(get(row, 'realWeight'));
+                if (!(billed > 0) && basis === 'pc') billed = appUnit === 'pc' ? actual : qty;
+                if (!(billed > 0) && basis === 'm') billed = appUnit === 'm' ? actual : (lenM > 0 ? Math.round(actual * lenM * 1000) / 1000 : NaN);
+                if (!canAcc) why('حسابك لا يملك صلاحية التسعير');
+                else if (!sup) why('المورد غير موجود في قائمة الموردين' + (supN ? '' : ' (فارغ)'));
+                else if (!invoice) why('رقم الفاتورة فارغ');
+                else if (!basis) why('نوع السعر غير محدد');
+                else if (!(billed > 0)) why(basis === 'kg' ? 'الوزن الحقيقي بالكيلو فارغ' : 'الكمية المحاسب عليها فارغة');
+                else {
+                    acc = sanitizeAccount({ basis, unitPrice: price, billedQty: billed, total: Math.round(billed * price * 100) / 100, realWeight: basis === 'kg' ? billed : 0,
+                        supplier: sup.name, supplierId: sup.id, invoiceNo: invoice, notes: get(row, 'invNote'), by: session.email || '', at: new Date().toISOString() });
+                    if (rec.accepted === undefined) rec.accepted = true;
+                }
+            }
+            plan.purchases.push(rec);
+            plan.accounts.push(acc);
+        }
+        return plan;
+    }
+    let mimp = null;
+    function openMImportPicker() {
+        if (!isAdminUser()) { alert('الاستيراد من Excel متاح للأدمن فقط.'); return; }
+        const f = document.getElementById('mimp-file'); if (f) f.click();
+    }
+    async function mimpFileChosen(input) {
+        const f = input.files && input.files[0];
+        try { input.value = ''; } catch (e) {}
+        if (!f) return;
+        if (!isAdminUser()) { alert('الاستيراد من Excel متاح للأدمن فقط.'); return; }
+        try {
+            if (!/\.(xlsx|xlsm)$/i.test(f.name)) { alert('اختر ملف Excel بصيغة .xlsm أو .xlsx.'); return; }
+            const book = await readXlsxBook(await f.arrayBuffer());
+            // أفضل شيت افتراضياً: الذي فيه أكبر عدد من صفوف البيانات
+            let best = -1, bestN = -1;
+            const plans = book.sheets.map((s, i) => { const p = mimpPlanSheet(book.rowsOf(i), book); p._n = p.rowsRead; if (p.header && p._n > bestN) { bestN = p._n; best = i; } return null; });
+            mimp = { fileName: f.name, book, idx: best >= 0 ? best : 0 };
+            const ss = document.getElementById('mimp-sheet');
+            ss.innerHTML = book.sheets.map((s, i) => `<option value="${i}" ${i === mimp.idx ? 'selected' : ''}>${escapeHtml(s.name)}${s.hidden ? ' (مخفية)' : ''}</option>`).join('');
+            ss.value = String(mimp.idx);
+            mimpRender();
+            document.getElementById('mimp-modal').style.display = 'flex';
+        } catch (e) { alert('تعذر قراءة الملف: ' + (e && e.message ? e.message : e)); }
+    }
+    function mimpSheetChanged() { if (!mimp) return; mimp.idx = parseInt(document.getElementById('mimp-sheet').value, 10) || 0; mimpRender(); }
+    function mimpRender() {
+        if (!mimp) return;
+        const plan = mimp.plan = mimpPlanSheet(mimp.book.rowsOf(mimp.idx), mimp.book);
+        const lim = (arr, n) => arr.slice(0, n || 6).join('، ') + (arr.length > (n || 6) ? ' …' : '');
+        const box = document.getElementById('mimp-summary');
+        let h = `<div class="recv-sub">الملف: <b>${escapeHtml(mimp.fileName)}</b></div>`;
+        if (!plan.header) h += `<div class="imp-line bad">لم أتعرف على أعمدة الخامات في هذا الشيت (أحتاج أعمدة مثل: الخامة، مقاس الخامة، نوع الخامة، الكمية المطلوبة). اختر شيتاً آخر.</div>`;
+        else {
+            h += `<div class="imp-line ok">✔ نواقص جديدة: <b class="num">${plan.shortages.length}</b> — مشتريات (واصلة): <b class="num">${plan.purchases.length}</b>${plan.accounts.filter(Boolean).length ? ` — منها مسعّر: <b class="num">${plan.accounts.filter(Boolean).length}</b>` : ''}</div>`;
+            if (plan.dup) h += `<div class="imp-line warn">↷ تخطي <b class="num">${plan.dup}</b> صف لأنه مسجل بالفعل</div>`;
+            const us = Object.keys(plan.unknownShapes), um = Object.keys(plan.unknownMats);
+            if (us.length) h += `<div class="imp-line bad">✘ أشكال غير موجودة في البرنامج (تم تخطي صفوفها): ${escapeHtml(lim(us.map(k => k + ' (' + plan.unknownShapes[k] + ')')))}</div>`;
+            if (um.length) h += `<div class="imp-line bad">✘ أنواع خامات غير موجودة في البرنامج (تم تخطي صفوفها): ${escapeHtml(lim(um.map(k => k + ' (' + plan.unknownMats[k] + ')')))}</div>`;
+            if (plan.badRows.length) h += `<div class="imp-line bad">✘ صفوف تعذر استيرادها: <b class="num">${plan.badRows.length}</b> — ${escapeHtml(lim(plan.badRows.map(b => 'صف ' + b.row + ' (' + b.why + ')'), 4))}</div>`;
+            const ps = Object.keys(plan.priceSkip);
+            if (ps.length) h += `<div class="imp-line warn">تسعير لم يُستورد: ${escapeHtml(ps.map(k => k + ' (' + plan.priceSkip[k] + ')').join('، '))}</div>`;
+            if (plan.ignoredCols.length) h += `<div class="imp-line">أعمدة تم تجاهلها (ليس لها حقل في البرنامج): ${escapeHtml(lim(plan.ignoredCols, 12))}</div>`;
+        }
+        box.innerHTML = h;
+        const n = plan.shortages.length + plan.purchases.length;
+        const go = document.getElementById('mimp-go'); go.disabled = !n; go.innerText = n ? `استيراد ${n} صف` : 'لا يوجد ما يُستورد';
+    }
+    function mimpClose() { mimp = null; const m = document.getElementById('mimp-modal'); if (m) m.style.display = 'none'; }
+    async function mimpConfirm() {
+        if (!mimp || !mimp.plan || !isAdminUser()) return;
+        const plan = mimp.plan;
+        const now = new Date().toISOString(); const base = Date.now() * 1000; let i = 0;
+        const mk = (rec) => Object.assign(rec, { id: base + (i++), createdBy: session.email || '', createdAt: now });
+        const newS = plan.shortages.map(mk), newP = plan.purchases.map((p, k) => { const rec = mk(p); if (rec.accepted !== undefined || plan.accounts[k]) { rec.receivedBy = session.email || ''; rec.receivedAt = now; } return rec; });
+        let nAcc = 0;
+        newS.forEach(rec => { queueOp(`shortages/${rec.id}`, sanitizeRecord(rec)); });
+        newP.forEach((rec, k) => {
+            queueOp(`purchases/${rec.id}`, sanitizeRecord(rec));
+            if (plan.accounts[k]) { accounts[String(rec.id)] = plan.accounts[k]; queueOp(`accounts/${rec.id}`, plan.accounts[k]); nAcc++; }
+        });
+        records.shortages = newS.concat(records.shortages);
+        records.purchases = newP.concat(records.purchases);
+        queueLog('import_excel', `استيراد من Excel (${mimp.fileName}): ${newS.length} نقص، ${newP.length} شراء، ${nAcc} تسعير`);
+        const msg = `تم الاستيراد: ${newS.length} نقص، ${newP.length} مشتريات، ${nAcc} تسعير.`;
+        mimpClose();
+        renderRecords();
+        try { renderAccounts(); } catch (e) {}
+        await saveAndSyncAll(false);
+        alert(msg);
+    }
     function downloadFileContent(content, mimeType, fileName) {
         const blob = new Blob([content], { type: mimeType });
         const url = URL.createObjectURL(blob);
