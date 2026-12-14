@@ -930,7 +930,7 @@
     </div>
 </div>
 
-<div id="nas-modal" class="recv-overlay" onclick="if(event.target===this)closeInvFile()">
+<div id="nas-modal" class="recv-overlay" onclick="if(event.target===this)closeInvFile()" ondragover="event.preventDefault()" ondrop="nasDrop(event)">
     <div class="recv-box">
         <h3>📎 ملف صورة الفاتورة (على الـ NAS)</h3>
         <div class="recv-sub" id="nas-sub"></div>
@@ -941,12 +941,15 @@
         <div class="recv-sub" id="nas-status"></div>
         <div class="btn-row">
             <button type="button" class="btn btn-success" id="nas-open" onclick="nasOpen()">🧾 فتح الصورة</button>
-            <button type="button" class="btn btn-primary" id="nas-upload" onclick="document.getElementById('nas-file').click()">📎 رفع صورة الفاتورة</button>
-            <button type="button" class="btn btn-ghost" id="nas-link" onclick="nasLinkFolder()">🔗 ربط فولدر الفواتير</button>
+            <button type="button" class="btn btn-primary" id="nas-upload" onclick="nasUploadClick()">📎 رفع صورة الفاتورة</button>
         </div>
+        <div class="recv-sub" id="nas-drop" style="text-align:center;border:2px dashed #9db3cc;border-radius:8px;padding:8px;">أو اسحب الصورة وأفلتها هنا، أو انسخ الصورة واضغط <b>Ctrl + V</b> داخل هذه النافذة</div>
         <input type="file" id="nas-file" accept="image/*,.pdf" style="display:none" onchange="nasUploadChosen(this)">
         <div id="nas-msg" class="recv-sub"></div>
-        <details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;">⚙️ إعدادات الـ NAS (على هذا الجهاز فقط)</summary>
+        <details id="nas-details" style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;">⚙️ إعدادات الـ NAS (على هذا الجهاز فقط)</summary>
+            <div class="form-group"><label>فولدر الفواتير على الـ NAS (يُربط مرة واحدة فقط على هذا الجهاز):</label>
+                <div class="ex-row"><button type="button" class="btn btn-ghost" id="nas-link" onclick="nasLinkFolder()">🔗 ربط / تغيير فولدر الفواتير</button></div>
+                <div class="recv-sub" id="nas-link-status"></div></div>
             <div class="form-group"><label>مسار الفولدر على الشبكة (مثل \\NAS\Invoices):</label><input type="text" id="nas-unc" dir="ltr" oninput="nasSaveCfg()" placeholder="\\192.168.1.10\Invoices"></div>
             <div class="form-group"><label>رابط الفولدر كصفحة ويب (اختياري، لو الـ NAS يدعمه) — مثل http://192.168.1.10:5000/Invoices/ :</label><input type="text" id="nas-url" dir="ltr" oninput="nasSaveCfg()"></div>
             <div class="form-group"><label>امتداد ملفات الصور:</label><select id="nas-ext" onchange="nasSaveCfg()"><option value="jpg">jpg</option><option value="jpeg">jpeg</option><option value="png">png</option><option value="pdf">pdf</option></select></div>
@@ -3830,12 +3833,22 @@
     function nasMsg(t) { const m = document.getElementById('nas-msg'); if (m) m.innerText = t; }
     async function nasUpdateStatus() {
         const st = document.getElementById('nas-status'); if (!st) return;
+        const ls = document.getElementById('nas-link-status');
         const sup = nasSupported();
         document.getElementById('nas-upload').style.display = sup ? '' : 'none';
-        document.getElementById('nas-link').style.display = sup ? '' : 'none';
-        if (!sup) { st.innerText = 'ربط الفولدر يعمل على متصفح Edge أو Chrome على الكمبيوتر فقط. يمكنك استخدام نسخ المسار بالأسفل.'; return; }
+        const dropEl = document.getElementById('nas-drop'); if (dropEl) dropEl.style.display = sup ? '' : 'none';
+        const linkEl = document.getElementById('nas-link'); if (linkEl) linkEl.style.display = sup ? '' : 'none';
+        if (!sup) { st.innerText = 'ربط الفولدر يعمل على متصفح Edge أو Chrome على الكمبيوتر فقط. يمكنك استخدام نسخ المسار بالأسفل.'; if (ls) ls.innerText = ''; return; }
         const h = await nasStoreGet();
-        st.innerText = h ? `✔ الفولدر مربوط: ${h.name}` : 'الفولدر غير مربوط بعد — اضغط «ربط فولدر الفواتير» واختر فولدر الصور على الـ NAS (مرة واحدة على هذا الجهاز).';
+        if (!h) {
+            st.innerText = 'فولدر الفواتير غير مربوط على هذا الجهاز — اربطه مرة واحدة من «⚙️ إعدادات الـ NAS» بالأسفل.';
+            if (ls) ls.innerText = 'غير مربوط';
+            return;
+        }
+        let perm = '';
+        try { perm = await h.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+        st.innerText = perm === 'granted' ? `✔ الفولدر مربوط وجاهز: ${h.name}` : `✔ الفولدر مربوط: ${h.name} (سيطلب المتصفح إذن «السماح» مرة عند أول استخدام بعد فتح المتصفح)`;
+        if (ls) ls.innerText = `✔ مربوط: ${h.name}`;
     }
     async function nasLinkFolder() {
         if (!nasSupported()) { nasMsg('هذا المتصفح لا يدعم ربط الفولدر. استخدم Edge أو Chrome على الكمبيوتر.'); return; }
@@ -3877,14 +3890,36 @@
         }
         nasMsg('اربط فولدر الفواتير أولاً (زر «🔗 ربط فولدر الفواتير») أو انسخ المسار والصقه في Explorer.');
     }
+    async function nasUploadClick() {
+        const hasDir = await nasStoreGet();
+        if (!hasDir) { nasMsg('اربط فولدر الفواتير مرة واحدة من «⚙️ إعدادات الـ NAS» بالأسفل، ثم ارفع الصورة.'); const d = document.getElementById('nas-details'); if (d) d.open = true; return; }
+        // نطلب الإذن أولاً (وهو داخل ضغطة المستخدم) ثم نفتح نافذة اختيار الصورة
+        const dir = await nasEnsureDir();
+        if (!dir) { nasMsg('لم يتم السماح بالوصول للفولدر. اضغط «رفع صورة الفاتورة» مرة أخرى ووافق على الإذن.'); return; }
+        document.getElementById('nas-file').click();
+    }
     async function nasUploadChosen(inp) {
         const f = inp.files && inp.files[0];
         inp.value = '';
+        if (f) await nasSaveFile(f);
+    }
+    function nasDrop(e) {
+        e.preventDefault();
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f && nasCur) nasSaveFile(f);
+    }
+    document.addEventListener('paste', e => {
+        const m = document.getElementById('nas-modal');
+        if (!m || m.style.display !== 'flex' || !nasCur) return;
+        const items = (e.clipboardData && e.clipboardData.files) || [];
+        if (items.length) { e.preventDefault(); nasSaveFile(items[0]); }
+    });
+    async function nasSaveFile(f) {
         if (!f || !nasCur) return;
         const hasDir = await nasStoreGet();
-        if (!hasDir) { nasMsg('اربط فولدر الفواتير أولاً بزر «🔗 ربط فولدر الفواتير».'); return; }
+        if (!hasDir) { nasMsg('اربط فولدر الفواتير مرة واحدة من «⚙️ إعدادات الـ NAS» بالأسفل.'); const d = document.getElementById('nas-details'); if (d) d.open = true; return; }
         const dir = await nasEnsureDir();
-        if (!dir) { nasMsg('لم يتم السماح بالوصول للفولدر. حاول مرة أخرى ووافق على الإذن.'); return; }
+        if (!dir) { nasMsg('لم يتم السماح بالوصول للفولدر بعد. اضغط «رفع صورة الفاتورة» وسيطلب المتصفح الإذن مرة واحدة.'); return; }
         let ext = (f.name.split('.').pop() || '').toLowerCase();
         if (!NAS_EXTS.includes(ext)) ext = f.type === 'application/pdf' ? 'pdf' : 'jpg';
         const base = nasFileBase(nasCur.sup, nasCur.inv);
