@@ -938,7 +938,13 @@
             <div class="ex-row"><input type="text" id="nas-name" readonly><button type="button" class="btn btn-ghost" onclick="nasCopy('name')">نسخ الاسم</button></div></div>
         <div class="form-group"><label>الاسم الكامل مع الامتداد والمسار (للصق في Windows Explorer):</label>
             <div class="ex-row"><input type="text" id="nas-path" readonly dir="ltr"><button type="button" class="btn btn-ghost" onclick="nasCopy('path')">نسخ المسار</button></div></div>
-        <div class="btn-row"><button type="button" class="btn btn-success" id="nas-open" onclick="nasOpen()">🧾 فتح الصورة من الـ NAS</button></div>
+        <div class="recv-sub" id="nas-status"></div>
+        <div class="btn-row">
+            <button type="button" class="btn btn-success" id="nas-open" onclick="nasOpen()">🧾 فتح الصورة</button>
+            <button type="button" class="btn btn-primary" id="nas-upload" onclick="document.getElementById('nas-file').click()">📎 رفع صورة الفاتورة</button>
+            <button type="button" class="btn btn-ghost" id="nas-link" onclick="nasLinkFolder()">🔗 ربط فولدر الفواتير</button>
+        </div>
+        <input type="file" id="nas-file" accept="image/*,.pdf" style="display:none" onchange="nasUploadChosen(this)">
         <div id="nas-msg" class="recv-sub"></div>
         <details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;">⚙️ إعدادات الـ NAS (على هذا الجهاز فقط)</summary>
             <div class="form-group"><label>مسار الفولدر على الشبكة (مثل \\NAS\Invoices):</label><input type="text" id="nas-unc" dir="ltr" oninput="nasSaveCfg()" placeholder="\\192.168.1.10\Invoices"></div>
@@ -3791,8 +3797,106 @@
         document.getElementById('nas-name').value = base;
         const unc = c.unc.replace(/[\\\/]+$/, '');
         document.getElementById('nas-path').value = unc ? unc + '\\' + file : file;
-        document.getElementById('nas-open').style.display = c.url ? '' : 'none';
-        document.getElementById('nas-msg').innerText = c.url ? '' : 'لفتح الصورة مباشرة اكتب رابط الفولدر في الإعدادات بالأسفل. أو انسخ المسار والصقه في Windows Explorer.';
+        nasUpdateStatus();
+    }
+    // ---- ربط فولدر الفواتير بصلاحية المتصفح (File System Access API — Edge/Chrome) ----
+    const NAS_EXTS = ['jpg', 'jpeg', 'png', 'pdf', 'webp'];
+    let nasDirMem = null;
+    function nasSupported() { return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'; }
+    function nasIdb() {
+        return new Promise((res, rej) => {
+            if (typeof indexedDB === 'undefined') return rej(new Error('noidb'));
+            const r = indexedDB.open('sp_nas_v1', 1);
+            r.onupgradeneeded = () => r.result.createObjectStore('h');
+            r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+        });
+    }
+    async function nasStoreSet(h) {
+        nasDirMem = h;
+        try { const db = await nasIdb(); await new Promise((res, rej) => { const tx = db.transaction('h', 'readwrite'); tx.objectStore('h').put(h, 'dir'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) {}
+    }
+    async function nasStoreGet() {
+        if (nasDirMem) return nasDirMem;
+        try { const db = await nasIdb(); return await new Promise((res, rej) => { const q = db.transaction('h', 'readonly').objectStore('h').get('dir'); q.onsuccess = () => { nasDirMem = q.result || null; res(nasDirMem); }; q.onerror = () => rej(q.error); }); } catch (e) { return null; }
+    }
+    async function nasEnsureDir() {
+        const h = await nasStoreGet(); if (!h) return null;
+        try {
+            let p = await h.queryPermission({ mode: 'readwrite' });
+            if (p !== 'granted') p = await h.requestPermission({ mode: 'readwrite' });
+            return p === 'granted' ? h : null;
+        } catch (e) { return null; }
+    }
+    function nasMsg(t) { const m = document.getElementById('nas-msg'); if (m) m.innerText = t; }
+    async function nasUpdateStatus() {
+        const st = document.getElementById('nas-status'); if (!st) return;
+        const sup = nasSupported();
+        document.getElementById('nas-upload').style.display = sup ? '' : 'none';
+        document.getElementById('nas-link').style.display = sup ? '' : 'none';
+        if (!sup) { st.innerText = 'ربط الفولدر يعمل على متصفح Edge أو Chrome على الكمبيوتر فقط. يمكنك استخدام نسخ المسار بالأسفل.'; return; }
+        const h = await nasStoreGet();
+        st.innerText = h ? `✔ الفولدر مربوط: ${h.name}` : 'الفولدر غير مربوط بعد — اضغط «ربط فولدر الفواتير» واختر فولدر الصور على الـ NAS (مرة واحدة على هذا الجهاز).';
+    }
+    async function nasLinkFolder() {
+        if (!nasSupported()) { nasMsg('هذا المتصفح لا يدعم ربط الفولدر. استخدم Edge أو Chrome على الكمبيوتر.'); return; }
+        try {
+            const h = await window.showDirectoryPicker({ id: 'sp-invoices', mode: 'readwrite' });
+            await nasStoreSet(h);
+            await nasUpdateStatus();
+            nasMsg('تم ربط الفولدر ✔');
+        } catch (e) { if (!e || e.name !== 'AbortError') nasMsg('تعذّر ربط الفولدر: ' + ((e && e.message) || e)); }
+    }
+    async function nasFind(dir, base) {
+        const exts = [nasCfg().ext].concat(NAS_EXTS).filter((x, i, a) => a.indexOf(x) === i);
+        for (const ext of exts) { try { const fh = await dir.getFileHandle(base + '.' + ext); return { fh, ext }; } catch (e) {} }
+        return null;
+    }
+    async function nasOpen() {
+        if (!nasCur) return;
+        const base = nasFileBase(nasCur.sup, nasCur.inv);
+        const hasDir = await nasStoreGet();
+        if (hasDir) {
+            const w = window.open('', '_blank');
+            const dir = await nasEnsureDir();
+            if (!dir) { if (w) w.close(); nasMsg('لم يتم السماح بالوصول للفولدر. اضغط «فتح الصورة» مرة أخرى ثم وافق على الإذن.'); return; }
+            const f = await nasFind(dir, base);
+            if (!f) { if (w) w.close(); nasMsg(`لا توجد صورة لهذه الفاتورة في الفولدر. الاسم المطلوب: ${base}.jpg (أو png / pdf). يمكنك رفعها بزر «رفع صورة الفاتورة».`); return; }
+            try {
+                const file = await f.fh.getFile();
+                const url = URL.createObjectURL(file);
+                if (w) w.location.href = url; else window.open(url, '_blank');
+                nasMsg('تم فتح الصورة ✔');
+            } catch (e) { if (w) w.close(); nasMsg('تعذّر فتح الملف: ' + ((e && e.message) || e)); }
+            return;
+        }
+        const c = nasCfg();
+        if (c.url) {
+            window.open(c.url.replace(/\/+$/, '') + '/' + encodeURIComponent(base + '.' + c.ext), '_blank');
+            nasMsg('جاري الفتح من رابط الـ NAS…');
+            return;
+        }
+        nasMsg('اربط فولدر الفواتير أولاً (زر «🔗 ربط فولدر الفواتير») أو انسخ المسار والصقه في Explorer.');
+    }
+    async function nasUploadChosen(inp) {
+        const f = inp.files && inp.files[0];
+        inp.value = '';
+        if (!f || !nasCur) return;
+        const hasDir = await nasStoreGet();
+        if (!hasDir) { nasMsg('اربط فولدر الفواتير أولاً بزر «🔗 ربط فولدر الفواتير».'); return; }
+        const dir = await nasEnsureDir();
+        if (!dir) { nasMsg('لم يتم السماح بالوصول للفولدر. حاول مرة أخرى ووافق على الإذن.'); return; }
+        let ext = (f.name.split('.').pop() || '').toLowerCase();
+        if (!NAS_EXTS.includes(ext)) ext = f.type === 'application/pdf' ? 'pdf' : 'jpg';
+        const base = nasFileBase(nasCur.sup, nasCur.inv);
+        try {
+            const old = await nasFind(dir, base);
+            if (old && !confirm(`يوجد ملف لهذه الفاتورة بالفعل (${base}.${old.ext}). هل تريد استبداله؟`)) return;
+            const fh = await dir.getFileHandle(base + '.' + ext, { create: true });
+            const w = await fh.createWritable();
+            await w.write(f); await w.close();
+            if (old && old.ext !== ext) { try { await dir.removeEntry(base + '.' + old.ext); } catch (e) {} }
+            nasMsg(`تم حفظ الصورة على الـ NAS باسم ${base}.${ext} ✔`);
+        } catch (e) { nasMsg('تعذّر حفظ الصورة: ' + ((e && e.message) || e)); }
     }
     function openInvFile(supEnc, invEnc) {
         if (!canReadAccounts()) { alert('ليس لديك صلاحية.'); return; }
@@ -3821,13 +3925,6 @@
         try { const t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); done(); }
         catch (e) { document.getElementById('nas-msg').innerText = 'تعذّر النسخ تلقائياً — انسخ النص يدوياً من الخانة.'; }
     }
-    function nasOpen() {
-        const c = nasCfg(); if (!c.url || !nasCur) return;
-        const url = c.url.replace(/\/+$/, '') + '/' + encodeURIComponent(nasFileBase(nasCur.sup, nasCur.inv) + '.' + c.ext);
-        document.getElementById('nas-msg').innerText = 'جاري الفتح… لو لم تظهر الصورة تأكد أنك على شبكة المكتب وأن الملف محفوظ بنفس الاسم.';
-        window.open(url, '_blank');
-    }
-
     function accItemLabel(it) { return `${it.shape} ${it.material} — ${it.dimensions}`; }
     function accItemSearch() {
         const box = document.getElementById('acc-item-input'), list = document.getElementById('acc-item-list');
