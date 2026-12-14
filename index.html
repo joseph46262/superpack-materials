@@ -527,6 +527,7 @@
             .print-target { box-shadow:none !important; border:0 !important; padding:0 !important; display:block !important; }
             .print-target button, .print-target .search-row, .print-target .chips, .print-target .date-filter, .print-target .acc-formbox, .print-target .btn-row, .print-target .helper-note { display:none !important; }
             .print-target .rec, .print-target .acc-part { break-inside:avoid; }
+            .print-target #sup-form-card, .print-target #sd-search-row { display:none !important; }
             .no-print { display:none !important; }
             .print-only { display:block !important; margin-bottom:8px; font-weight:700; }
             .rep-wrap { overflow:visible !important; }
@@ -743,6 +744,7 @@
                 <div class="btn-row">
                     <button class="btn btn-primary" onclick="saveAccEdit()">💾 حفظ التسعير</button>
                     <button class="btn btn-ghost" onclick="accOpenInvoice()">🧾 الخصم والإضافة للفاتورة</button>
+                    <button class="btn btn-ghost" onclick="accInvFileFromForm()">📎 ملف الفاتورة</button>
                     <button class="btn btn-secondary" onclick="closeAccEdit()">مسح الحقول</button>
                 </div>
             </div>
@@ -925,6 +927,25 @@
             <button class="btn btn-primary" onclick="saveEditRecord()">حفظ التعديل</button>
             <button class="btn btn-secondary" onclick="closeEditRecord()">إلغاء</button>
         </div>
+    </div>
+</div>
+
+<div id="nas-modal" class="recv-overlay" onclick="if(event.target===this)closeInvFile()">
+    <div class="recv-box">
+        <h3>📎 ملف صورة الفاتورة (على الـ NAS)</h3>
+        <div class="recv-sub" id="nas-sub"></div>
+        <div class="form-group"><label>اسم الملف المقترح (احفظ الصورة بهذا الاسم في فولدر الفواتير):</label>
+            <div class="ex-row"><input type="text" id="nas-name" readonly><button type="button" class="btn btn-ghost" onclick="nasCopy('name')">نسخ الاسم</button></div></div>
+        <div class="form-group"><label>الاسم الكامل مع الامتداد والمسار (للصق في Windows Explorer):</label>
+            <div class="ex-row"><input type="text" id="nas-path" readonly dir="ltr"><button type="button" class="btn btn-ghost" onclick="nasCopy('path')">نسخ المسار</button></div></div>
+        <div class="btn-row"><button type="button" class="btn btn-success" id="nas-open" onclick="nasOpen()">🧾 فتح الصورة من الـ NAS</button></div>
+        <div id="nas-msg" class="recv-sub"></div>
+        <details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;">⚙️ إعدادات الـ NAS (على هذا الجهاز فقط)</summary>
+            <div class="form-group"><label>مسار الفولدر على الشبكة (مثل \\NAS\Invoices):</label><input type="text" id="nas-unc" dir="ltr" oninput="nasSaveCfg()" placeholder="\\192.168.1.10\Invoices"></div>
+            <div class="form-group"><label>رابط الفولدر كصفحة ويب (اختياري، لو الـ NAS يدعمه) — مثل http://192.168.1.10:5000/Invoices/ :</label><input type="text" id="nas-url" dir="ltr" oninput="nasSaveCfg()"></div>
+            <div class="form-group"><label>امتداد ملفات الصور:</label><select id="nas-ext" onchange="nasSaveCfg()"><option value="jpg">jpg</option><option value="jpeg">jpeg</option><option value="png">png</option><option value="pdf">pdf</option></select></div>
+        </details>
+        <div class="btn-row"><button type="button" class="btn btn-secondary" onclick="closeInvFile()">إغلاق</button></div>
     </div>
 </div>
 
@@ -3147,7 +3168,8 @@
         const q = it.actualQty !== undefined ? `${escapeHtml(it.actualQty)} ${unitLabel(unit)}` : '—';
         const diff = (a && a.realWeight) ? (a.realWeight - (parseFloat(it.weight) || 0)) : null;
         const btn = canWriteAccounts() ? `<button type="button" class="btn btn-edit" onclick="openAccEdit(${Number(it.id)})">${a ? 'تعديل' : 'تسعير'}</button>` : '';
-        const invBtn = (a && a.invoiceNo && canWriteAccounts()) ? `<button type="button" class="btn btn-ghost" onclick="openInvoiceEdit('${encodeURIComponent(supRef(a))}','${encodeURIComponent(a.invoiceNo)}')">الخصم والإضافة للفاتورة</button>` : '';
+        const fileBtn = (a && a.invoiceNo && a.supplier) ? `<button type="button" class="btn btn-ghost" onclick="openInvFile('${encodeURIComponent(a.supplier)}','${encodeURIComponent(a.invoiceNo)}')">📎 ملف الفاتورة</button>` : '';
+        const invBtn = fileBtn + ((a && a.invoiceNo && canWriteAccounts()) ? `<button type="button" class="btn btn-ghost" onclick="openInvoiceEdit('${encodeURIComponent(supRef(a))}','${encodeURIComponent(a.invoiceNo)}')">الخصم والإضافة للفاتورة</button>` : '');
         const del = (a && canFullAccounts()) ? `<button type="button" class="btn btn-danger" onclick="deleteAccount(${Number(it.id)})">مسح التسعير</button>` : '';
         const price = a
             ? `<span class="acc-price">${fmtMoney(a.total)} ج</span><span>السعر الواحد <b class="num">${fmtMoney(a.unitPrice)}</b> / ${BASIS_LABEL[a.basis]}</span>`
@@ -3751,6 +3773,61 @@
     }
 
     let accEditId = null, accQtyTouched = false;
+    // ============================================================
+    //  ملف صورة الفاتورة على الـ NAS (اسم مقترح + مسار + فتح رابط) — الإعدادات محلية لكل جهاز
+    // ============================================================
+    const NAS_CFG_KEY = 'sp_nas_cfg_v1';
+    let nasCur = null;
+    function nasCfg() { const c = safeJsonParse(localStorage.getItem(NAS_CFG_KEY), null) || {}; return { unc: c.unc || '', url: c.url || '', ext: c.ext || 'jpg' }; }
+    function nasSaveCfg() {
+        const c = { unc: document.getElementById('nas-unc').value.trim(), url: document.getElementById('nas-url').value.trim(), ext: document.getElementById('nas-ext').value };
+        try { localStorage.setItem(NAS_CFG_KEY, JSON.stringify(c)); } catch (e) {}
+        nasRefresh();
+    }
+    function nasFileBase(sup, inv) { return (String(sup) + '_' + String(inv)).replace(/[\\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim(); }
+    function nasRefresh() {
+        if (!nasCur) return;
+        const c = nasCfg(), base = nasFileBase(nasCur.sup, nasCur.inv), file = base + '.' + c.ext;
+        document.getElementById('nas-name').value = base;
+        const unc = c.unc.replace(/[\\\/]+$/, '');
+        document.getElementById('nas-path').value = unc ? unc + '\\' + file : file;
+        document.getElementById('nas-open').style.display = c.url ? '' : 'none';
+        document.getElementById('nas-msg').innerText = c.url ? '' : 'لفتح الصورة مباشرة اكتب رابط الفولدر في الإعدادات بالأسفل. أو انسخ المسار والصقه في Windows Explorer.';
+    }
+    function openInvFile(supEnc, invEnc) {
+        if (!canReadAccounts()) { alert('ليس لديك صلاحية.'); return; }
+        nasCur = { sup: decodeURIComponent(supEnc || ''), inv: decodeURIComponent(invEnc || '') };
+        const c = nasCfg();
+        document.getElementById('nas-sub').innerText = `المورد: ${nasCur.sup} | الفاتورة: ${nasCur.inv}`;
+        document.getElementById('nas-unc').value = c.unc; document.getElementById('nas-url').value = c.url; document.getElementById('nas-ext').value = c.ext;
+        nasRefresh();
+        document.getElementById('nas-modal').style.display = 'flex';
+    }
+    function accInvFileFromForm() {
+        const supId = document.getElementById('acc-supplier').value, inv = document.getElementById('acc-invoice').value.trim();
+        const err = document.getElementById('acc-err');
+        if (!supId || !suppliers[supId]) { err.innerText = 'اختر المورد أولاً.'; return; }
+        if (!inv) { err.innerText = 'اكتب رقم الفاتورة أولاً.'; return; }
+        err.innerText = '';
+        openInvFile(encodeURIComponent(suppliers[supId].name), encodeURIComponent(inv));
+    }
+    function closeInvFile() { document.getElementById('nas-modal').style.display = 'none'; nasCur = null; }
+    function nasCopy(what) {
+        const v = document.getElementById(what === 'name' ? 'nas-name' : 'nas-path').value;
+        const done = () => { document.getElementById('nas-msg').innerText = 'تم النسخ ✔'; };
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(v).then(done, () => nasCopyFallback(v, done)); } else nasCopyFallback(v, done);
+    }
+    function nasCopyFallback(v, done) {
+        try { const t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); done(); }
+        catch (e) { document.getElementById('nas-msg').innerText = 'تعذّر النسخ تلقائياً — انسخ النص يدوياً من الخانة.'; }
+    }
+    function nasOpen() {
+        const c = nasCfg(); if (!c.url || !nasCur) return;
+        const url = c.url.replace(/\/+$/, '') + '/' + encodeURIComponent(nasFileBase(nasCur.sup, nasCur.inv) + '.' + c.ext);
+        document.getElementById('nas-msg').innerText = 'جاري الفتح… لو لم تظهر الصورة تأكد أنك على شبكة المكتب وأن الملف محفوظ بنفس الاسم.';
+        window.open(url, '_blank');
+    }
+
     function accItemLabel(it) { return `${it.shape} ${it.material} — ${it.dimensions}`; }
     function accItemSearch() {
         const box = document.getElementById('acc-item-input'), list = document.getElementById('acc-item-list');
