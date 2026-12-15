@@ -527,6 +527,7 @@
             .print-target { box-shadow:none !important; border:0 !important; padding:0 !important; display:block !important; }
             .print-target button, .print-target .search-row, .print-target .chips, .print-target .date-filter, .print-target .acc-formbox, .print-target .btn-row, .print-target .helper-note { display:none !important; }
             .print-target .rec, .print-target .acc-part { break-inside:avoid; }
+            .print-target .rep-chk { display:none !important; }
             .print-target #sup-form-card, .print-target #sd-search-row { display:none !important; }
             .no-print { display:none !important; }
             .print-only { display:block !important; margin-bottom:8px; font-weight:700; }
@@ -3362,7 +3363,7 @@
     // ============================================================
     let invoices = safeJsonParse(localStorage.getItem('ws_invoices_v1'), null) || {};
     if (typeof invoices !== 'object' || Array.isArray(invoices)) invoices = {};
-    const repState = { from: '', to: '', supplier: 'all', view: 'detail', q: '', level: 'dims' };
+    const repState = { from: '', to: '', supplier: 'all', view: 'detail', q: '', level: 'dims', picked: {}, keep: false };
 
     function invoiceKey(supplier, invoiceNo) {
         return 'inv_' + encKey(normalizeAr(supplier) + '|' + normalizeAr(invoiceNo));
@@ -3604,7 +3605,20 @@
     function r2(x) { return Math.round(x * 100) / 100; }
 
     // تفصيل المشتريات — مثل Pivot حساب مندوب المشتريات
+    function repTogglePick(el) {
+        const name = decodeURIComponent(el.getAttribute('data-sup'));
+        if (el.checked) repState.picked[name] = true; else delete repState.picked[name];
+        try { document.querySelectorAll('.rep-chk').forEach(c => { if (c !== el && c.getAttribute('data-sup') === el.getAttribute('data-sup')) c.checked = el.checked; }); } catch (e) {}
+        const cnt = document.getElementById('rep-pick-count'); if (cnt) cnt.innerText = Object.keys(repState.picked).length;
+    }
+    function repKeepPicked() {
+        if (!Object.keys(repState.picked).length) { alert('حدّد مورداً واحداً على الأقل بالعلامة بجانب اسمه.'); return; }
+        repState.keep = true; renderReports();
+    }
+    function repClearPicked() { repState.picked = {}; repState.keep = false; renderReports(); }
     function viewDetail(list) {
+        const pickedN = Object.keys(repState.picked).length;
+        if (repState.keep) list = list.filter(g => repState.picked[g.supplier || '']);
         let rows = '', prevDate = null, G = { sub: 0, fin: 0 };
         const csvRows = [];
         list.forEach(g => {
@@ -3612,7 +3626,7 @@
             const newDate = g.date !== prevDate; prevDate = g.date;
             lines.forEach((l, i) => {
                 const it = l.it, a = l.a;
-                rows += `<tr class="${newDate && i === 0 ? 'dstart' : ''}">${T_('dt', newDate && i === 0 ? escapeHtml(g.date) : '')}${T_('', i === 0 ? escapeHtml(g.invoiceNo || '—') : '')}${T_('', i === 0 ? escapeHtml(g.supplier || 'بدون مورد') : '')}`
+                rows += `<tr class="${newDate && i === 0 ? 'dstart' : ''}">${T_('dt', newDate && i === 0 ? escapeHtml(g.date) : '')}${T_('', i === 0 ? escapeHtml(g.invoiceNo || '—') : '')}${T_('', i === 0 ? `<label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" class="rep-chk" data-sup="${encodeURIComponent(g.supplier || '')}" ${repState.picked[g.supplier || ''] ? 'checked' : ''} onchange="repTogglePick(this)" style="width:auto;">${escapeHtml(g.supplier || 'بدون مورد')}</label>` : '')}`
                     + `${T_('', escapeHtml(it.material))}${T_('', escapeHtml(it.shape))}${T_('', escapeHtml(it.dimensions))}${T_('', escapeHtml(qtyTxt(it)))}${T_('', BASIS_LABEL[a.basis])}`
                     + `${T_('n', a.realWeight ? fmtQ(a.realWeight) : '')}${N_(a.unitPrice)}${N_(a.total)}${T_('', '')}</tr>`;
                 csvRows.push([g.date, g.invoiceNo, g.supplier, it.material, it.shape, it.dimensions, qtyTxt(it), BASIS_LABEL[a.basis], a.realWeight || '', a.unitPrice, a.total, i === lines.length - 1 ? g.final : '']);
@@ -3623,7 +3637,21 @@
         });
         rows += `<tr class="grand"><td colspan="10">الإجمالي الكلي</td>${N_(r2(G.sub))}${N_(r2(G.fin))}</tr>`;
         const head = '<th>التاريخ</th><th>رقم الفاتورة</th><th>المورد</th><th>نوع الخامة</th><th>الخامة</th><th>مقاس الخامة</th><th>العدد الفعلي المشترى</th><th>نوع السعر</th><th>الوزن الحقيقي</th><th>السعر الواحد</th><th>إجمالي السعر الفعلي للشراء</th><th>الإجمالي بعد الخصم</th>';
-        return { html: `<div class="rep-wrap"><table class="rep-table pv"><tr>${head}</tr>${rows}</table></div>`,
+        const bar = `<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px;padding:8px;background:#f6faff;border:1px dashed var(--primary);border-radius:8px;"><span style="font-weight:700;">☑ علّم المورد بالعلامة بجانب اسمه (يمكن أكثر من مورد) ثم اضغط الزر:</span><b id="rep-pick-count">${pickedN}</b><span>مورد محدد</span><button type="button" class="btn btn-primary" onclick="repKeepPicked()">✔ احتفظ بالمحددين وأظهر إجمالياتهم</button><button type="button" class="btn btn-ghost" onclick="repClearPicked()">↩ مسح التحديد وإظهار الكل</button></div>`
+            + (repState.keep ? `<div class="helper-note" style="margin:0 0 8px;">المعروض الآن: الموردون المحددون فقط (${pickedN}) ضمن نفس فلتر التاريخ.</div>` : '');
+        let totals = '';
+        if (repState.keep) {
+            const rowsT = sumBy(list, g => g.supplier || 'بدون مورد').sort((x, y) => x.key.localeCompare(y.key, 'ar'));
+            let tb = '', T = { n: 0, sub: 0, dis: 0, ext: 0, fin: 0 };
+            rowsT.forEach(r => { tb += `<tr>${T_('', escapeHtml(r.key))}${T_('n', r.n)}${N_(r2(r.subtotal))}${N_(r2(r.discount))}${N_(r2(r.extras))}${N_(r2(r.final))}</tr>`; T.n += r.n; T.sub += r.subtotal; T.dis += r.discount; T.ext += r.extras; T.fin += r.final; });
+            tb += `<tr class="grand">${T_('', 'إجمالي الموردين المحددين')}${T_('n', T.n)}${N_(r2(T.sub))}${N_(r2(T.dis))}${N_(r2(T.ext))}${N_(r2(T.fin))}</tr>`;
+            totals = `<h4 style="margin:14px 0 6px;color:var(--primary);">📊 إجمالي المبالغ للموردين المحددين</h4><div class="rep-wrap"><table class="rep-table pv"><tr><th>المورد</th><th>عدد الفواتير</th><th>الإجمالي قبل الخصم</th><th>الخصم</th><th>المصروفات</th><th>الإجمالي النهائي</th></tr>${tb}</table></div>`;
+            csvRows.push(['', '', '', '', '', '', '', '', '', '', '', '']);
+            csvRows.push(['ملخص الموردين المحددين', 'عدد الفواتير', '', '', '', '', '', '', '', '', 'الإجمالي قبل الخصم', 'الإجمالي النهائي']);
+            rowsT.forEach(r => csvRows.push([r.key, r.n, '', '', '', '', '', '', '', '', r2(r.subtotal), r2(r.final)]));
+            csvRows.push(['إجمالي الموردين المحددين', T.n, '', '', '', '', '', '', '', '', r2(T.sub), r2(T.fin)]);
+        }
+        return { html: `${bar}<div class="rep-wrap"><table class="rep-table pv"><tr>${head}</tr>${rows}</table></div>${totals}`,
             csv: csvOut(['التاريخ', 'رقم الفاتورة', 'المورد', 'نوع الخامة', 'الخامة', 'مقاس الخامة', 'العدد الفعلي المشترى', 'نوع السعر', 'الوزن الحقيقي', 'السعر الواحد', 'إجمالي السعر الفعلي للشراء', 'الإجمالي بعد الخصم'], csvRows) };
     }
 
@@ -3751,6 +3779,7 @@
         if (v === 'usage') out = viewUsage();
         else {
             if (r.all.length === 0) { body.innerHTML = '<div class="empty">لا توجد فواتير مسعّرة بعد. سعّر المشتريات من تاب «الحسابات» أولاً.</div>'; lastReportCsv = null; return; }
+            if (v === 'detail' && repState.keep && !r.list.some(g => repState.picked[g.supplier || ''])) { body.innerHTML = '<div class="empty">لا توجد فواتير للموردين المحددين في هذه الفترة.</div><div class="btn-row"><button type="button" class="btn btn-ghost" onclick="repClearPicked()">↩ مسح التحديد وإظهار الكل</button></div>'; lastReportCsv = null; return; }
             if (r.list.length === 0) { body.innerHTML = '<div class="empty">لا توجد فواتير في هذه الفترة / لهذا المورد.</div>'; lastReportCsv = null; return; }
             out = v === 'summary' ? viewSummary(r.list) : v === 'compare' ? viewCompare(r.list) : viewDetail(r.list);
         }
