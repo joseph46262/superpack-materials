@@ -779,7 +779,7 @@
                 <svg class="search-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
                 <input type="text" id="rep-q" autocomplete="off" placeholder="ابحث بالصنف أو الخامة أو المقاس..." oninput="repState.q=this.value; renderReports()">
             </div>
-            <div class="btn-row no-print"><button type="button" class="btn btn-secondary" onclick="resetReportFilters()">مسح الفلاتر</button></div>
+            <div class="btn-row no-print"><button type="button" class="btn btn-secondary" onclick="resetReportFilters()">مسح الفلتر</button></div>
             <div id="rep-print-head" class="print-only"></div>
             <div id="rep-body"></div>
         </div>
@@ -3363,7 +3363,7 @@
     // ============================================================
     let invoices = safeJsonParse(localStorage.getItem('ws_invoices_v1'), null) || {};
     if (typeof invoices !== 'object' || Array.isArray(invoices)) invoices = {};
-    const repState = { from: '', to: '', supplier: 'all', view: 'detail', q: '', level: 'dims', picked: {}, keep: false };
+    const repState = { from: '', to: '', supplier: 'all', view: 'detail', q: '', level: 'dims', picked: {}, pdates: {}, excl: {}, keep: false };
 
     function invoiceKey(supplier, invoiceNo) {
         return 'inv_' + encKey(normalizeAr(supplier) + '|' + normalizeAr(invoiceNo));
@@ -3487,6 +3487,7 @@
     // ---- التقرير ----
     function resetReportFilters() {
         repState.from = ''; repState.to = ''; repState.supplier = 'all'; repState.q = '';
+        repState.picked = {}; repState.pdates = {}; repState.excl = {}; repState.keep = false;
         document.getElementById('rep-from').value = ''; document.getElementById('rep-to').value = '';
         const q = document.getElementById('rep-q'); if (q) q.value = '';
         renderReports();
@@ -3605,20 +3606,40 @@
     function r2(x) { return Math.round(x * 100) / 100; }
 
     // تفصيل المشتريات — مثل Pivot حساب مندوب المشتريات
+    const repDec = v => decodeURIComponent(v || '');
+    function repInc(g) {
+        const s = g.supplier || '', d = g.date || '';
+        if (repState.excl[d + '|' + s]) return false;
+        return !!(repState.picked[s] || repState.pdates[d]);
+    }
+    function repRefreshChecks() {
+        try {
+            document.querySelectorAll('.rep-chk').forEach(c => { c.checked = repInc({ supplier: repDec(c.getAttribute('data-sup')), date: repDec(c.getAttribute('data-date')) }); });
+            document.querySelectorAll('.rep-dchk').forEach(c => { c.checked = !!repState.pdates[repDec(c.getAttribute('data-date'))]; });
+        } catch (e) {}
+        const cnt = document.getElementById('rep-pick-count'); if (cnt) cnt.innerText = repFiltered().list.filter(repInc).length;
+    }
+    // علامة المورد: داخل تاريخ مُحدَّد تستثني المورد من هذا التاريخ فقط، وخارجه تحدد/تلغي المورد في كل التواريخ
     function repTogglePick(el) {
-        const name = decodeURIComponent(el.getAttribute('data-sup'));
-        if (el.checked) repState.picked[name] = true; else delete repState.picked[name];
-        try { document.querySelectorAll('.rep-chk').forEach(c => { if (c !== el && c.getAttribute('data-sup') === el.getAttribute('data-sup')) c.checked = el.checked; }); } catch (e) {}
-        const cnt = document.getElementById('rep-pick-count'); if (cnt) cnt.innerText = Object.keys(repState.picked).length;
+        const s = repDec(el.getAttribute('data-sup')), d = repDec(el.getAttribute('data-date')), k = d + '|' + s;
+        if (el.checked) { delete repState.excl[k]; if (!repState.pdates[d]) repState.picked[s] = true; }
+        else { if (repState.pdates[d]) repState.excl[k] = true; else delete repState.picked[s]; }
+        repRefreshChecks();
+    }
+    // علامة التاريخ: تحدد كل موردي هذا التاريخ (ويمكن استثناء مورد منها بإلغاء علامته داخل التاريخ)
+    function repToggleDate(el) {
+        const d = repDec(el.getAttribute('data-date'));
+        if (el.checked) repState.pdates[d] = true; else delete repState.pdates[d];
+        Object.keys(repState.excl).forEach(k => { if (k.indexOf(d + '|') === 0) delete repState.excl[k]; });
+        repRefreshChecks();
     }
     function repKeepPicked() {
-        if (!Object.keys(repState.picked).length) { alert('حدّد مورداً واحداً على الأقل بالعلامة بجانب اسمه.'); return; }
+        if (!repFiltered().list.some(repInc)) { alert('حدّد مورداً أو تاريخاً بالعلامة أولاً.'); return; }
         repState.keep = true; renderReports();
     }
-    function repClearPicked() { repState.picked = {}; repState.keep = false; renderReports(); }
     function viewDetail(list) {
-        const pickedN = Object.keys(repState.picked).length;
-        if (repState.keep) list = list.filter(g => repState.picked[g.supplier || '']);
+        const pickedN = list.filter(repInc).length;
+        if (repState.keep) list = list.filter(repInc);
         let rows = '', prevDate = null, G = { sub: 0, fin: 0 };
         const csvRows = [];
         list.forEach(g => {
@@ -3626,7 +3647,7 @@
             const newDate = g.date !== prevDate; prevDate = g.date;
             lines.forEach((l, i) => {
                 const it = l.it, a = l.a;
-                rows += `<tr class="${newDate && i === 0 ? 'dstart' : ''}">${T_('dt', newDate && i === 0 ? escapeHtml(g.date) : '')}${T_('', i === 0 ? escapeHtml(g.invoiceNo || '—') : '')}${T_('', i === 0 ? `<label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" class="rep-chk" data-sup="${encodeURIComponent(g.supplier || '')}" ${repState.picked[g.supplier || ''] ? 'checked' : ''} onchange="repTogglePick(this)" style="width:auto;">${escapeHtml(g.supplier || 'بدون مورد')}</label>` : '')}`
+                rows += `<tr class="${newDate && i === 0 ? 'dstart' : ''}">${T_('dt', newDate && i === 0 ? `<label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" class="rep-dchk" data-date="${encodeURIComponent(g.date || '')}" ${repState.pdates[g.date || ''] ? 'checked' : ''} onchange="repToggleDate(this)" style="width:auto;">${escapeHtml(g.date)}</label>` : '')}${T_('', i === 0 ? escapeHtml(g.invoiceNo || '—') : '')}${T_('', i === 0 ? `<label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" class="rep-chk" data-sup="${encodeURIComponent(g.supplier || '')}" data-date="${encodeURIComponent(g.date || '')}" ${repInc(g) ? 'checked' : ''} onchange="repTogglePick(this)" style="width:auto;">${escapeHtml(g.supplier || 'بدون مورد')}</label>` : '')}`
                     + `${T_('', escapeHtml(it.material))}${T_('', escapeHtml(it.shape))}${T_('', escapeHtml(it.dimensions))}${T_('', escapeHtml(qtyTxt(it)))}${T_('', BASIS_LABEL[a.basis])}`
                     + `${T_('n', a.realWeight ? fmtQ(a.realWeight) : '')}${N_(a.unitPrice)}${N_(a.total)}${T_('', '')}</tr>`;
                 csvRows.push([g.date, g.invoiceNo, g.supplier, it.material, it.shape, it.dimensions, qtyTxt(it), BASIS_LABEL[a.basis], a.realWeight || '', a.unitPrice, a.total, i === lines.length - 1 ? g.final : '']);
@@ -3637,8 +3658,8 @@
         });
         rows += `<tr class="grand"><td colspan="10">الإجمالي الكلي</td>${N_(r2(G.sub))}${N_(r2(G.fin))}</tr>`;
         const head = '<th>التاريخ</th><th>رقم الفاتورة</th><th>المورد</th><th>نوع الخامة</th><th>الخامة</th><th>مقاس الخامة</th><th>العدد الفعلي المشترى</th><th>نوع السعر</th><th>الوزن الحقيقي</th><th>السعر الواحد</th><th>إجمالي السعر الفعلي للشراء</th><th>الإجمالي بعد الخصم</th>';
-        const bar = `<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px;padding:8px;background:#f6faff;border:1px dashed var(--primary);border-radius:8px;"><span style="font-weight:700;">☑ علّم المورد بالعلامة بجانب اسمه (يمكن أكثر من مورد) ثم اضغط الزر:</span><b id="rep-pick-count">${pickedN}</b><span>مورد محدد</span><button type="button" class="btn btn-primary" onclick="repKeepPicked()">✔ احتفظ بالمحددين وأظهر إجمالياتهم</button><button type="button" class="btn btn-ghost" onclick="repClearPicked()">↩ مسح التحديد وإظهار الكل</button></div>`
-            + (repState.keep ? `<div class="helper-note" style="margin:0 0 8px;">المعروض الآن: الموردون المحددون فقط (${pickedN}) ضمن نفس فلتر التاريخ.</div>` : '');
+        const bar = `<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px;padding:8px;background:#f6faff;border:1px dashed var(--primary);border-radius:8px;"><span style="font-weight:700;">☑ علّم موردين بالعلامة بجانب الاسم، أو علّم تاريخاً لتحديد كل موردي هذا التاريخ (وألغِ علامة مورد لاستثنائه منه)، ثم اضغط الزر:</span><b id="rep-pick-count">${pickedN}</b><span>فاتورة محددة</span><button type="button" class="btn btn-primary" onclick="repKeepPicked()">✔ احتفظ بالمحدد وأظهر الإجماليات</button></div>`
+            + (repState.keep ? `<div class="helper-note" style="margin:0 0 8px;">المعروض الآن: المحدد فقط (${pickedN} فاتورة). اضغط «مسح الفلتر» لإظهار الكل.</div>` : '');
         let totals = '';
         if (repState.keep) {
             const rowsT = sumBy(list, g => g.supplier || 'بدون مورد').sort((x, y) => x.key.localeCompare(y.key, 'ar'));
@@ -3779,7 +3800,7 @@
         if (v === 'usage') out = viewUsage();
         else {
             if (r.all.length === 0) { body.innerHTML = '<div class="empty">لا توجد فواتير مسعّرة بعد. سعّر المشتريات من تاب «الحسابات» أولاً.</div>'; lastReportCsv = null; return; }
-            if (v === 'detail' && repState.keep && !r.list.some(g => repState.picked[g.supplier || ''])) { body.innerHTML = '<div class="empty">لا توجد فواتير للموردين المحددين في هذه الفترة.</div><div class="btn-row"><button type="button" class="btn btn-ghost" onclick="repClearPicked()">↩ مسح التحديد وإظهار الكل</button></div>'; lastReportCsv = null; return; }
+            if (v === 'detail' && repState.keep && !r.list.some(repInc)) { body.innerHTML = '<div class="empty">لا توجد فواتير للموردين المحددين في هذه الفترة.</div><div class="btn-row"><button type="button" class="btn btn-ghost" onclick="resetReportFilters()">مسح الفلتر</button></div>'; lastReportCsv = null; return; }
             if (r.list.length === 0) { body.innerHTML = '<div class="empty">لا توجد فواتير في هذه الفترة / لهذا المورد.</div>'; lastReportCsv = null; return; }
             out = v === 'summary' ? viewSummary(r.list) : v === 'compare' ? viewCompare(r.list) : viewDetail(r.list);
         }
