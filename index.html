@@ -609,7 +609,8 @@
             <div class="tree-title">القائمة</div>
             <ul class="tree">
                 <li><button type="button" class="tree-item active" id="tab-shortages" onclick="switchTab('shortages')"><span class="ti-ico">📋</span><span class="ti-text">النواقص (المطلوب)</span></button></li>
-                <li><button type="button" class="tree-item" id="tab-stock" onclick="switchTab('stock')"><span class="ti-ico">📦</span><span class="ti-text">الصرف والمتبقي</span></button></li>
+                <li><button type="button" class="tree-item" id="tab-stock" onclick="switchTab('stock')"><span class="ti-ico">📦</span><span class="ti-text">الجرد والمتبقي</span></button></li>
+                <li><button type="button" class="tree-item" id="tab-issue" onclick="switchTab('issue')"><span class="ti-ico">📤</span><span class="ti-text">صرف الخامات</span></button></li>
                 <li><button type="button" class="tree-item" id="tab-purchases" onclick="switchTab('purchases')"><span class="ti-ico">🛒</span><span class="ti-text">المشتريات (المستلم)</span></button></li>
                 <li id="li-accounts" style="display:none"><button type="button" class="tree-item" id="tab-accounts" onclick="switchTab('accounts')"><span class="ti-ico">💰</span><span class="ti-text">الحسابات (أسعار المشتريات)</span></button></li>
                 <li id="li-suppliers" style="display:none"><a class="tree-item" href="../Sourcedata/" target="_blank" rel="noopener" style="display:flex;width:100%;text-decoration:none;"><span class="ti-ico">🏭</span><span class="ti-text">إدارة الموردين ↗</span></a></li>
@@ -750,6 +751,18 @@
                 </div>
                 <label class="keep-box"><input type="checkbox" id="keep-count" onchange="setKeepPref('keep-count', this.checked)"> 📌 إبقاء الحقول بعد الحفظ <small>(يُمسح العدد والملاحظات فقط)</small></label>
             </div>
+            <div class="list-head"><h2>📦 الجرد والمخزون المتبقي</h2></div>
+            <div class="search-row"><input type="text" id="st-search" placeholder="ابحث: لوح استالس 304 سمك 1.5 مم / 3م*1.5م ..." oninput="renderStock()"></div>
+            <div class="chips no-print" style="margin:6px 0;">
+                <button type="button" class="chip" id="st-f-avail" onclick="stSetFilter('avail')">المجرود والمتوفر</button>
+                <button type="button" class="chip" id="st-f-counted" onclick="stSetFilter('counted')">كل المجرود (بما فيه المنتهي)</button>
+                <button type="button" class="chip" id="st-f-uncounted" onclick="stSetFilter('uncounted')">لم يُجرد بعد</button>
+            </div>
+            <div id="st-list"></div>
+        </div>
+
+        <div id="issue-section" class="card" style="display:none;">
+            <div class="list-head"><h2>📤 صرف خامات</h2></div>
             <div id="stock-form" class="acc-formbox" style="display:none;">
                 <h4 style="margin:0 0 8px;color:var(--primary);">📤 تسجيل صرف</h4>
                 <div class="form-group combo"><label>الصنف المصروف (اكتب حروفاً من الخامة أو الشكل أو المقاس):</label>
@@ -776,15 +789,7 @@
                 </div>
                 <label class="keep-box"><input type="checkbox" id="keep-issue" onchange="setKeepPref('keep-issue', this.checked)"> 📌 إبقاء الحقول بعد الحفظ <small>(يُمسح العدد والملاحظات فقط)</small></label>
             </div>
-            <div class="list-head"><h2>📦 المخزون المتبقي</h2></div>
-            <div class="search-row"><input type="text" id="st-search" placeholder="ابحث بالخامة أو الشكل أو المقاس..." oninput="renderStock()"></div>
-            <div class="chips no-print" style="margin:6px 0;">
-                <button type="button" class="chip" id="st-f-avail" onclick="stSetFilter('avail')">المجرود والمتوفر</button>
-                <button type="button" class="chip" id="st-f-counted" onclick="stSetFilter('counted')">كل المجرود (بما فيه المنتهي)</button>
-                <button type="button" class="chip" id="st-f-uncounted" onclick="stSetFilter('uncounted')">لم يُجرد بعد</button>
-            </div>
-            <div id="st-list"></div>
-            <div class="list-head" style="margin-top:18px;"><h2>🧾 سجل الصرف</h2></div>
+            <div class="list-head"><h2>🧾 سجل الصرف</h2></div>
             <div class="search-row"><input type="text" id="st-log-search" placeholder="ابحث بالمستلم أو الماكينة أو الصنف أو التاريخ..." oninput="renderStock()"></div>
             <div id="st-log"></div>
         </div>
@@ -2260,7 +2265,7 @@
     }
 
     function sdSetup() {
-        ['tab-shortages', 'tab-purchases', 'tab-returns', 'tab-stock', 'li-accounts', 'li-reports', 'tree-settings'].forEach(id => {
+        ['tab-shortages', 'tab-purchases', 'tab-returns', 'tab-stock', 'tab-issue', 'li-accounts', 'li-reports', 'tree-settings'].forEach(id => {
             const el = document.getElementById(id);
             const li = el && (el.tagName === 'LI' ? el : (el.closest ? el.closest('li') : null));
             if (li && li.parentNode) li.parentNode.removeChild(li);
@@ -2626,6 +2631,8 @@
         if (tab === 'sdsettings' && !(APP_MODE === 'sourcedata' && canAdminSuppliers())) tab = currentTab = 'suppliers';
         const stSec = document.getElementById('stock-section');
         if (stSec) stSec.style.display = 'none';
+        const issSec = document.getElementById('issue-section');
+        if (issSec) issSec.style.display = 'none';
         if (tab === 'accounts' && !canReadAccounts()) tab = currentTab = 'shortages';
         if (tab === 'reports' && !canReadAccounts()) repState.view = 'usage';
         if (tab === 'suppliers' && !canReadSuppliers() && APP_MODE !== 'sourcedata') tab = currentTab = 'shortages';
@@ -2638,6 +2645,13 @@
             recordsSec.style.display = 'none';
             adminSec.style.display = 'none';
             stSec.style.display = 'block';
+            renderStock();
+        } else if (tab === 'issue') {
+            const b = document.getElementById('tab-issue'); if (b) b.classList.add('active');
+            mainForm.style.display = 'none';
+            recordsSec.style.display = 'none';
+            adminSec.style.display = 'none';
+            issSec.style.display = 'block';
             renderStock();
         } else if (tab === 'sdsettings') {
             const b = document.getElementById('tab-sd-settings'); if (b) b.classList.add('active');
@@ -4240,6 +4254,59 @@
             return s;
         });
     }
+    // ---------- بحث ذكي في الأصناف: أرقام/وحدات (مم، سم، م) + أخطاء إملائية بسيطة ----------
+    const ST_UNITS = { mm: ['mm', 'مم', 'ملي', 'ملل', 'ملم', 'ميلي', 'ميلى'], cm: ['cm', 'سم'], m: ['m', 'م', 'متر'], inch: ['inch', 'انش', 'بوصه'] };
+    const ST_FACTOR = { mm: 1, cm: 10, m: 1000, inch: 25.4 };
+    function stUnitOf(w) { const n = normalizeAr(w); for (const k in ST_UNITS) { if (ST_UNITS[k].some(u => normalizeAr(u) === n)) return k; } return null; }
+    function stParseQuery(q) {
+        let s = normalizeAr(q).replace(/[*×]/g, ' ').replace(/(\d)\s*x\s*(?=[\d.])/g, '$1 ').replace(/(^|\s)x(?=\d)/g, ' ');
+        const raw = s.split(/\s+/).filter(Boolean), out = [];
+        for (let i = 0; i < raw.length; i++) {
+            const t = raw[i];
+            let m = t.match(/^(\d+(?:\.\d+)?)([a-z\u0600-\u06ff]+)?$/);
+            if (m) {
+                let unit = m[2] ? stUnitOf(m[2]) : null;
+                if (m[2] && !unit) { out.push({ text: t }); continue; }
+                if (!unit && raw[i + 1] && stUnitOf(raw[i + 1])) { unit = stUnitOf(raw[i + 1]); i++; }
+                out.push({ text: m[1], num: parseFloat(m[1]), unit });
+            } else if (stUnitOf(t) && out.length && out[out.length - 1].num !== undefined && !out[out.length - 1].unit) {
+                out[out.length - 1].unit = stUnitOf(t);
+            } else out.push({ text: t });
+        }
+        return out;
+    }
+    function stEdit1(a, b, max) {
+        if (Math.abs(a.length - b.length) > max) return false;
+        const prev = []; for (let j = 0; j <= b.length; j++) prev[j] = j;
+        for (let i = 1; i <= a.length; i++) {
+            let cur = [i], best = i;
+            for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); best = Math.min(best, cur[j]); }
+            if (best > max) return false;
+            for (let j = 0; j <= b.length; j++) prev[j] = cur[j];
+        }
+        return prev[b.length] <= max;
+    }
+    function stMatch(s, q) {
+        const toks = stParseQuery(q);
+        if (!toks.length) return true;
+        if (!s._st) {
+            const dl = stSampleList(s.sample);
+            const names = dl.map(d => d.name).join(' ');
+            s._st = { text: normalizeAr([s.material, s.shape, s.dims, names].join(' ')), mm: dl.map(d => toCm(parseFloat(d.value) || 0, d.unit) * 10) };
+            s._st.words = s._st.text.split(/[^a-z0-9\u0600-\u06ff.]+/).filter(Boolean);
+        }
+        const st = s._st;
+        return toks.every(t => {
+            if (t.num === undefined && st.text.includes(t.text)) return true;
+            if (t.num !== undefined) {
+                if (!t.unit && st.words.some(w => w === t.text || (t.text.length >= 3 && w.startsWith(t.text)))) return true;
+                const facs = t.unit ? [ST_FACTOR[t.unit]] : [1, 10, 1000];
+                return facs.some(f => st.mm.some(v => Math.abs(v - t.num * f) < 0.011 * Math.max(1, f / 10)));
+            }
+            if (t.text.length >= 4) { const mx = t.text.length >= 6 ? 2 : 1; return st.words.some(w => w.length >= 3 && stEdit1(t.text, w, mx)); }
+            return false;
+        });
+    }
     function stFmt(n) { return String(Math.round((Number(n) || 0) * 100) / 100); }
     let stFilter = 'avail';
     function stSetFilter(f) { stFilter = f; renderStock(); }
@@ -4259,8 +4326,8 @@
         ['avail', 'counted', 'uncounted'].forEach(f => { const b = document.getElementById('st-f-' + f); if (b) b.classList.toggle('active', stFilter === f); });
         const money = canReadAccounts();
         const items = stockItems();
-        const tk = stSearchTokens('st-search');
-        let rows = items.filter(s => tk.every(t => normalizeAr([s.material, s.shape, s.dims].join(' ')).includes(t)));
+        const sq = (document.getElementById('st-search') || {}).value || '';
+        let rows = items.filter(s => stMatch(s, sq));
         if (stFilter === 'avail') rows = rows.filter(s => s.counted && (s.remQty > 0.0005 || s.remKg > 0.005));
         else if (stFilter === 'counted') rows = rows.filter(s => s.counted);
         else rows = rows.filter(s => !s.counted);
@@ -4273,7 +4340,7 @@
             const head = `<div class="rec-top"><div class="rec-title"><span class="rec-shape">${escapeHtml(s.shape)}</span><span class="rec-mat">${escapeHtml(s.material)}</span></div></div>
                 <div class="spec"><div class="cell"><span class="lbl">المقاس</span><span class="val">${escapeHtml(s.dims)}</span></div></div>`;
             const btns = `<div class="rec-actions"><button type="button" class="btn btn-ghost" onclick="openMoves(${keyJs(s)})">📜 حركة الصنف</button>`
-                + (canIssue() ? `<button type="button" class="btn btn-primary" onclick="stPickKey(${keyJs(s)})">📤 صرف</button>` : '')
+                + (canIssue() ? `<button type="button" class="btn btn-primary" onclick="goIssue(${keyJs(s)})">📤 صرف</button>` : '')
                 + (canCount() ? `<button type="button" class="btn btn-secondary" onclick="ctPickKey(${keyJs(s)})">${s.counted ? '⚖️ تسوية' : '📋 جرد'}</button>` : '') + `</div>`;
             if (!s.counted) {
                 return `<article class="rec" style="--fam:${color}">${head}
@@ -4343,13 +4410,13 @@
     function stItemSearch() {
         const box = document.getElementById('st-item-input'), list = document.getElementById('st-item-list');
         if (!box || !list) return;
-        const tokens = normalizeAr(box.value).split(' ').filter(Boolean);
-        const rows = stockItems().filter(s => tokens.every(t => normalizeAr([s.material, s.shape, s.dims].join(' ')).includes(t)))
+        const rows = stockItems().filter(s => stMatch(s, box.value))
             .sort((x, y) => (y.counted - x.counted) || x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 40);
         list.innerHTML = rows.length ? rows.map(s => `<div class="ci" onmousedown="stPickKey(decodeURIComponent('${encodeURIComponent(s.key)}'))"><span>${escapeHtml(s.shape)} ${escapeHtml(s.material)} — ${escapeHtml(s.dims)}</span><small>${s.counted ? 'متبقي ' + stFmt(s.remQty) + ' ' + unitLabel(s.unit) : 'لم يُجرد'}</small></div>`).join('')
             : '<div class="ci"><small>لا توجد أصناف مطابقة</small></div>';
         list.style.display = 'block';
     }
+    function goIssue(key) { switchTab('issue'); stPickKey(key); }
     function stItemHide() { const l = document.getElementById('st-item-list'); if (l) l.style.display = 'none'; }
     function stCurItem() { const k = document.getElementById('st-item-key').value; return k ? stockItems().find(s => s.key === k) || null : null; }
     function stPickKey(key) {
@@ -4476,8 +4543,7 @@
     function ctItemSearch() {
         const box = document.getElementById('ct-item-input'), list = document.getElementById('ct-item-list');
         if (!box || !list) return;
-        const tokens = normalizeAr(box.value).split(' ').filter(Boolean);
-        const rows = stockItems().filter(s => tokens.every(t => normalizeAr([s.material, s.shape, s.dims].join(' ')).includes(t)))
+        const rows = stockItems().filter(s => stMatch(s, box.value))
             .sort((x, y) => x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 40);
         list.innerHTML = rows.length ? rows.map(s => `<div class="ci" onmousedown="ctPickKey(decodeURIComponent('${encodeURIComponent(s.key)}'))"><span>${escapeHtml(s.shape)} ${escapeHtml(s.material)} — ${escapeHtml(s.dims)}</span><small>${s.counted ? 'مجرود' : 'لم يُجرد'}</small></div>`).join('')
             : '<div class="ci"><small>لا يوجد صنف معروف مطابق — اختر الشكل والخامة والأبعاد يدوياً أدناه</small></div>';
