@@ -607,6 +607,7 @@
             <div class="tree-title">القائمة</div>
             <ul class="tree">
                 <li><button type="button" class="tree-item active" id="tab-shortages" onclick="switchTab('shortages')"><span class="ti-ico">📋</span><span class="ti-text">النواقص (المطلوب)</span></button></li>
+                <li><button type="button" class="tree-item" id="tab-stock" onclick="switchTab('stock')"><span class="ti-ico">📦</span><span class="ti-text">الصرف والمتبقي</span></button></li>
                 <li><button type="button" class="tree-item" id="tab-purchases" onclick="switchTab('purchases')"><span class="ti-ico">🛒</span><span class="ti-text">المشتريات (المستلم)</span></button></li>
                 <li id="li-accounts" style="display:none"><button type="button" class="tree-item" id="tab-accounts" onclick="switchTab('accounts')"><span class="ti-ico">💰</span><span class="ti-text">الحسابات (أسعار المشتريات)</span></button></li>
                 <li id="li-suppliers" style="display:none"><a class="tree-item" href="../Sourcedata/" target="_blank" rel="noopener" style="display:flex;width:100%;text-decoration:none;"><span class="ti-ico">🏭</span><span class="ti-text">إدارة الموردين ↗</span></a></li>
@@ -714,6 +715,44 @@
             <div id="family-chips" class="chips"></div>
             <div id="records-summary" class="summary"></div>
             <div id="records-list"></div>
+        </div>
+
+        <div id="stock-section" class="card" style="display:none;">
+            <div id="stock-form" class="acc-formbox" style="display:none;">
+                <h4 style="margin:0 0 8px;color:var(--primary);">📤 تسجيل صرف</h4>
+                <div class="form-group combo"><label>الصنف المصروف (اكتب حروفاً من الخامة أو الشكل أو المقاس):</label>
+                    <input type="text" id="st-item-input" autocomplete="off" placeholder="🔍 ابحث عن الصنف..." oninput="stItemSearch()" onfocus="stItemSearch()" onblur="setTimeout(stItemHide,180)">
+                    <input type="hidden" id="st-item-key">
+                    <div id="st-item-list" class="combo-list"></div></div>
+                <div class="recv-sub" id="st-sub">اختر الصنف المراد صرفه.</div>
+                <div class="form-grid">
+                    <div class="form-group"><label>تاريخ الصرف (مطلوب):</label><input type="date" id="st-date"></div>
+                    <div class="form-group"><label>اسم المستلم (مطلوب):</label><input type="text" id="st-recipient" maxlength="80"></div>
+                    <div class="form-group"><label>رقم الماكينة (اختياري):</label><input type="text" id="st-machine" maxlength="60"></div>
+                    <div class="form-group" id="st-mode-wrap" style="display:none;"><label>طريقة الصرف:</label>
+                        <select id="st-mode" onchange="stModeChanged()"><option value="full">قطع كاملة</option><option value="part">جزء من قطعة (أدخل الأبعاد المستخدمة)</option></select></div>
+                    <div class="form-group"><label id="st-qty-label">الكمية (مطلوب):</label>
+                        <div class="ex-row"><input type="number" id="st-qty" step="any" min="0" inputmode="decimal" oninput="stCalc()"><span id="st-unit" class="unit-big"></span></div></div>
+                </div>
+                <div id="st-part-wrap" style="display:none;"><label style="font-weight:700;">أبعاد الجزء المستخدم من القطعة الواحدة (والعدد في خانة الكمية):</label><div id="st-part-dims"></div></div>
+                <div class="weight-preview" id="st-weight">الوزن: —</div>
+                <div class="form-group"><label>ملاحظات (اختياري):</label><input type="text" id="st-note" maxlength="200"></div>
+                <div id="st-err" class="recv-warn"></div>
+                <div class="btn-row">
+                    <button class="btn btn-primary" onclick="saveIssue()">💾 حفظ الصرف</button>
+                    <button class="btn btn-secondary" onclick="stReset()">مسح الحقول</button>
+                </div>
+            </div>
+            <div class="list-head"><h2>📦 المخزون المتبقي</h2></div>
+            <div class="search-row"><input type="text" id="st-search" placeholder="ابحث بالخامة أو الشكل أو المقاس..." oninput="renderStock()"></div>
+            <div class="chips no-print" style="margin:6px 0;">
+                <button type="button" class="chip" id="st-f-avail" onclick="stSetFilter('avail')">المتوفر فقط</button>
+                <button type="button" class="chip" id="st-f-all" onclick="stSetFilter('all')">الكل (بما فيه المنتهي)</button>
+            </div>
+            <div id="st-list"></div>
+            <div class="list-head" style="margin-top:18px;"><h2>🧾 سجل الصرف</h2></div>
+            <div class="search-row"><input type="text" id="st-log-search" placeholder="ابحث بالمستلم أو الماكينة أو الصنف أو التاريخ..." oninput="renderStock()"></div>
+            <div id="st-log"></div>
         </div>
 
         <div id="accounts-section" class="card" style="display:none;">
@@ -1666,6 +1705,7 @@
             localStorage.setItem('ws_invoices_v1', JSON.stringify(invoices));
             localStorage.setItem('ws_suppliers_v1', JSON.stringify(suppliers));
             localStorage.setItem('ws_standards_v1', JSON.stringify(standards));
+            localStorage.setItem('ws_issues_v1', JSON.stringify(issues));
             localStorage.setItem('ws_supplier_lists_v1', JSON.stringify(supplierLists));
             localStorage.setItem(STORAGE_KEYS.lastLocalSyncTs, String(lastLocalEditTime));
         } catch (e) {
@@ -1952,6 +1992,7 @@
             materials: Object.assign({}, c.materials),
             shapeUnits: Object.assign({}, c.shapeUnits),
             standards: Object.assign({}, c.standards),
+            issues: Object.assign({}, c.issues),
             accounts: Object.assign({}, c.accounts)
         };
         // نعيد تطبيق التعديلات المعلقة فوق نسخة السيرفر حتى لا تختفي
@@ -1980,6 +2021,9 @@
         const newStd = {};
         Object.keys(maps.standards).forEach(k => { const s = sanitizeStandard(maps.standards[k]); if (s) newStd[k] = s; });
         standards = newStd;
+        const newIss = {};
+        Object.keys(maps.issues).forEach(k => { const s = sanitizeIssue(maps.issues[k]); if (s) newIss[k] = s; });
+        issues = newIss;
         const newAcc = {}, newInv = {};
         if (canReadAccounts()) Object.keys(maps.accounts).forEach(k => {
             const v = maps.accounts[k];
@@ -2043,14 +2087,14 @@
             }
 
             setSyncStatus('جاري التحديث من السيرفر...');
-            const names = ['shortages', 'purchases', 'shapes', 'materials', 'shapeUnits', 'standards'];
+            const names = ['shortages', 'purchases', 'shapes', 'materials', 'shapeUnits', 'standards', 'issues'];
             if (canReadAccounts()) names.push('accounts');
             const responses = await Promise.all(names.map(n => dbRequest('GET', n)));
             for (const r of responses) {
                 if (!r.ok) throw new HttpError(r.status);
             }
             const parts = await Promise.all(responses.map(readJson));
-            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {}, shapeUnits: parts[4] || {}, standards: parts[5] || {}, accounts: parts[6] || {} };
+            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {}, shapeUnits: parts[4] || {}, standards: parts[5] || {}, issues: parts[6] || {}, accounts: parts[7] || {} };
 
             maybeReconcileLocal(cloud.shortages, cloud.purchases);
             applyCloudSnapshot(cloud);
@@ -2166,7 +2210,7 @@
     }
 
     function sdSetup() {
-        ['tab-shortages', 'tab-purchases', 'tab-returns', 'li-accounts', 'li-reports', 'tree-settings'].forEach(id => {
+        ['tab-shortages', 'tab-purchases', 'tab-returns', 'tab-stock', 'li-accounts', 'li-reports', 'tree-settings'].forEach(id => {
             const el = document.getElementById(id);
             const li = el && (el.tagName === 'LI' ? el : (el.closest ? el.closest('li') : null));
             if (li && li.parentNode) li.parentNode.removeChild(li);
@@ -2530,13 +2574,22 @@
         const sdSet = document.getElementById('sdsettings-section');
         if (sdSet) sdSet.style.display = 'none';
         if (tab === 'sdsettings' && !(APP_MODE === 'sourcedata' && canAdminSuppliers())) tab = currentTab = 'suppliers';
+        const stSec = document.getElementById('stock-section');
+        if (stSec) stSec.style.display = 'none';
         if (tab === 'accounts' && !canReadAccounts()) tab = currentTab = 'shortages';
         if (tab === 'reports' && !canReadAccounts()) repState.view = 'usage';
         if (tab === 'suppliers' && !canReadSuppliers() && APP_MODE !== 'sourcedata') tab = currentTab = 'shortages';
 
         const _ct = document.querySelector('.container'); if (_ct && _ct.classList) _ct.classList.toggle('wide', tab === 'reports');
         const _rp = document.getElementById('tab-reports'); if (_rp) _rp.classList.toggle('active-parent', tab === 'reports');
-        if (tab === 'sdsettings') {
+        if (tab === 'stock') {
+            const b = document.getElementById('tab-stock'); if (b) b.classList.add('active');
+            mainForm.style.display = 'none';
+            recordsSec.style.display = 'none';
+            adminSec.style.display = 'none';
+            stSec.style.display = 'block';
+            renderStock();
+        } else if (tab === 'sdsettings') {
             const b = document.getElementById('tab-sd-settings'); if (b) b.classList.add('active');
             mainForm.style.display = 'none';
             recordsSec.style.display = 'none';
@@ -2599,7 +2652,7 @@
             document.getElementById('form-title').innerText = 'إضافة إلى قائمة النواقص';
             document.getElementById('date-label').innerText = 'تاريخ تسجيل النقص:';
             document.getElementById('list-title').innerText = 'سجل النواقص';
-            const hintS = document.getElementById('list-hint'); if (hintS) hintS.innerText = 'مرتبة حسب نوع الخامة ثم الأهمية (★5 أولاً). اضغط «تم الشراء / الاستلام» لتسجيل الكمية الفعلية والجودة.';
+            const hintS = document.getElementById('list-hint'); if (hintS) hintS.innerText = 'مرتبة من الأحدث تاريخاً إلى الأقدم (ويمكنك التجميع حسب الخامة من الأزرار أدناه). اضغط «تم الشراء / الاستلام» لتسجيل الكمية الفعلية والجودة.';
             renderRecords();
         }
         if (!keepSidebarOpen) closeSidebar();
@@ -2843,6 +2896,7 @@
     };
     let suppliers = safeJsonParse(localStorage.getItem('ws_suppliers_v1'), null) || {};
     let standards = safeJsonParse(localStorage.getItem('ws_standards_v1'), null) || {};
+    let issues = safeJsonParse(localStorage.getItem('ws_issues_v1'), null) || {};
     let supplierLists = safeJsonParse(localStorage.getItem('ws_supplier_lists_v1'), null) || {};
     if (typeof suppliers !== 'object' || Array.isArray(suppliers)) suppliers = {};
     if (typeof supplierLists !== 'object' || Array.isArray(supplierLists)) supplierLists = {};
@@ -4014,6 +4068,240 @@
         try { const t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); done(); }
         catch (e) { document.getElementById('nas-msg').innerText = 'تعذّر النسخ تلقائياً — انسخ النص يدوياً من الخانة.'; }
     }
+    // ============================================================
+    //  الصرف والمتبقي — المتبقي = المشتريات المقبولة − الصرف (الجميع يرى، والتسجيل لمن يملك الصلاحية)
+    // ============================================================
+    const ISSUE_WRITER_EMAILS = ['info@superpackegypt.com', 'lasercutting@superpackegypt.com'];
+    function canIssue() { return isAdminUser() || ISSUE_WRITER_EMAILS.indexOf(String(session.email || '').toLowerCase()) >= 0; }
+    function sanitizeIssue(v) {
+        if (!v || typeof v !== 'object') return null;
+        const out = {
+            id: Number(v.id) || 0, date: String(v.date || ''), recipient: String(v.recipient || '').slice(0, 80),
+            material: String(v.material || ''), shape: String(v.shape || ''), dims: String(v.dims || '').slice(0, 300),
+            key: String(v.key || ''), mode: ['full', 'part', 'len'].includes(v.mode) ? v.mode : 'full',
+            qty: Number(v.qty) || 0, unit: v.unit === 'm' ? 'm' : 'pc', weight: Number(v.weight) || 0
+        };
+        if (!out.id || !out.date || !out.recipient || !out.key || !(out.qty > 0)) return null;
+        if (v.machine) out.machine = String(v.machine).slice(0, 60);
+        if (v.note) out.note = String(v.note).slice(0, 200);
+        if (v.by) out.by = String(v.by);
+        if (v.at) out.at = String(v.at);
+        const pd = Array.isArray(v.part) ? v.part : Object.values(v.part || {});
+        const part = pd.filter(d => d && typeof d === 'object').map(d => ({ name: String(d.name || ''), value: Number(d.value) || 0, unit: ALLOWED_UNITS.includes(d.unit) ? d.unit : 'mm' })).filter(d => d.name);
+        if (part.length) out.part = part;
+        return out;
+    }
+    function stDimMap(cmList) { const d = {}; cmList.forEach(x => { d[x.name] = x.cm; }); return d; }
+    function stKeyOf(it) { return it.material + '|' + it.shape + '|' + dimsKeyFor(it.shape, getNormalizedDimensionsCm(it)); }
+    // وزن القطعة الكاملة، ووزن المتر الواحد (للأشكال التي تُستلم بالمتر)
+    function stUnitWeights(it) {
+        const cmList = getNormalizedDimensionsCm(it);
+        const w1 = parseFloat(calculateWeightCore(it.shape, it.material, 1, stDimMap(cmList)).single) || 0;
+        const L = (cmList.find(d => isLengthDim(d.name)) || {}).cm || 0;
+        return { piece: w1, perM: L > 0 ? w1 * 100 / L : w1 };
+    }
+    function stLotKg(it) {
+        const u = it.unit || shapeUnit(it.shape), q = Number(it.actualQty) || 0, w = stUnitWeights(it);
+        return q * (u === 'm' ? w.perM : w.piece);
+    }
+    function stockItems() {
+        const m = {};
+        records.purchases.filter(r => r.accepted !== false && r.actualQty !== undefined).forEach(it => {
+            const k = stKeyOf(it);
+            const s = m[k] = m[k] || { key: k, material: it.material, shape: it.shape, dims: it.dimensions, sample: it, unit: it.unit || shapeUnit(it.shape), boughtQty: 0, boughtKg: 0, pricedKg: 0, pricedMoney: 0, issuedQty: 0, issuedKg: 0, partKg: 0, lastDate: '' };
+            const q = Number(it.actualQty) || 0, kg = stLotKg(it);
+            s.boughtQty += q; s.boughtKg += kg;
+            const a = canReadAccounts() ? accounts[String(it.id)] : null;
+            if (a && a.total > 0) { s.pricedKg += kg; s.pricedMoney += Number(a.total) || 0; }
+            const d = purchaseSortKey(it); if (d > s.lastDate) s.lastDate = d;
+        });
+        Object.values(issues).forEach(i => {
+            const s = m[i.key];
+            if (!s) return;
+            s.issuedKg += i.weight;
+            if (i.mode === 'len') s.issuedQty += i.qty;
+            if (i.mode === 'part') s.partKg += i.weight;
+        });
+        return Object.values(m).map(s => {
+            const w = stUnitWeights(s.sample);
+            s.w = w;
+            if (s.unit === 'm') { s.remQty = s.boughtQty - s.issuedQty; s.remKg = s.remQty * w.perM; }
+            else { s.remKg = s.boughtKg - s.issuedKg; s.remQty = w.piece > 0 ? s.remKg / w.piece : s.boughtQty; }
+            s.pricePerKg = s.pricedKg > 0 ? s.pricedMoney / s.pricedKg : 0;
+            return s;
+        });
+    }
+    function stFmt(n) { return String(Math.round((Number(n) || 0) * 100) / 100); }
+    let stFilter = 'avail';
+    function stSetFilter(f) { stFilter = f; renderStock(); }
+    function stSearchTokens(id) { const e = document.getElementById(id); return normalizeAr(e ? e.value : '').split(' ').filter(Boolean); }
+    function renderStock() {
+        const form = document.getElementById('stock-form');
+        if (form) form.style.display = canIssue() ? '' : 'none';
+        const dEl = document.getElementById('st-date'); if (dEl && !dEl.value) dEl.value = new Date().toISOString().split('T')[0];
+        const fa = document.getElementById('st-f-avail'), fl = document.getElementById('st-f-all');
+        if (fa) fa.classList.toggle('active', stFilter === 'avail'); if (fl) fl.classList.toggle('active', stFilter === 'all');
+        const money = canReadAccounts();
+        const items = stockItems();
+        const tk = stSearchTokens('st-search');
+        let rows = items.filter(s => tk.every(t => normalizeAr([s.material, s.shape, s.dims].join(' ')).includes(t)));
+        if (stFilter === 'avail') rows = rows.filter(s => s.remKg > 0.005 || s.remQty > 0.0005);
+        rows.sort((x, y) => x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar') || String(x.dims).localeCompare(String(y.dims), 'ar'));
+        const list = document.getElementById('st-list');
+        if (list) list.innerHTML = rows.length ? rows.map(s => {
+            const neg = s.remKg < -0.005 || s.remQty < -0.0005;
+            const uL = unitLabel(s.unit);
+            const boughtTxt = `${stFmt(s.boughtQty)} ${uL}`;
+            const issuedTxt = s.unit === 'm' ? `${stFmt(s.issuedQty)} متر` : `${stFmt(s.w.piece > 0 ? s.issuedKg / s.w.piece : 0)} قطعة (${stFmt(s.issuedKg)} كجم)`;
+            const remTxt = s.unit === 'm' ? `${stFmt(s.remQty)} متر (${stFmt(s.remKg)} كجم)` : `${stFmt(s.remQty)} قطعة (${stFmt(s.remKg)} كجم)`;
+            const val = money && s.pricePerKg > 0 ? `<div class="rec-meta"><span>قيمة المتبقي التقريبية <b>${fmtMoney(Math.max(0, s.remKg) * s.pricePerKg)} جنيه</b></span><span>متوسط سعر الكيلو <b>${fmtMoney(s.pricePerKg)}</b></span></div>` : '';
+            return `<article class="rec purchased" style="--fam:${FAMILY_META[materialFamily(s.material)].color}">
+                <div class="rec-top"><div class="rec-title"><span class="rec-shape">${escapeHtml(s.shape)}</span><span class="rec-mat">${escapeHtml(s.material)}</span>${neg ? '<span class="badge-rej">عجز — الصرف أكبر من المستلم</span>' : ''}</div></div>
+                <div class="spec"><div class="cell"><span class="lbl">المقاس</span><span class="val">${escapeHtml(s.dims)}</span></div></div>
+                <div class="rec-meta"><span>مستلم <b>${escapeHtml(boughtTxt)}</b></span><span>مصروف <b>${escapeHtml(issuedTxt)}</b></span></div>
+                <div class="rec-meta" style="font-size:1.05rem;"><span style="color:${neg ? '#b3362a' : '#1d7a46'};">المتبقي <b>${escapeHtml(remTxt)}</b></span></div>
+                ${val}
+                ${canIssue() ? `<div class="rec-actions"><button type="button" class="btn btn-primary" onclick="stPickKey(decodeURIComponent('${encodeURIComponent(s.key)}'))">📤 صرف من هذا الصنف</button></div>` : ''}
+            </article>`;
+        }).join('') : '<div class="empty">لا توجد أصناف مطابقة. المخزون يُحسب من المشتريات المقبولة بعد تسجيل «العدد الفعلي المشترى».</div>';
+        const lt = stSearchTokens('st-log-search');
+        const byKeyPrice = {}; if (money) items.forEach(s => { byKeyPrice[s.key] = s.pricePerKg; });
+        const logs = Object.values(issues).filter(i => lt.every(t => normalizeAr([i.recipient, i.machine || '', i.material, i.shape, i.dims, i.date, i.note || ''].join(' ')).includes(t)))
+            .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+        const lg = document.getElementById('st-log');
+        if (lg) lg.innerHTML = logs.length ? logs.map(i => {
+            const qtyT = i.mode === 'part' ? `${stFmt(i.qty)} قطعة (جزء من القطعة)` : `${stFmt(i.qty)} ${unitLabel(i.unit)}`;
+            const part = i.part && i.part.length ? `<div class="rec-meta"><span>الأبعاد المستخدمة <b>${escapeHtml(i.part.map(d => d.name + ': ' + d.value + ' ' + d.unit).join(' × '))}</b></span></div>` : '';
+            const cost = money && byKeyPrice[i.key] > 0 ? `<span>التكلفة التقريبية <b>${fmtMoney(i.weight * byKeyPrice[i.key])} جنيه</b></span>` : '';
+            return `<article class="rec" style="--fam:#455a64">
+                <div class="rec-top"><div class="rec-title"><span class="rec-shape">${escapeHtml(i.shape)}</span><span class="rec-mat">${escapeHtml(i.material)}</span></div><span class="rec-qty">${escapeHtml(qtyT)}</span></div>
+                <div class="spec"><div class="cell"><span class="lbl">المقاس</span><span class="val">${escapeHtml(i.dims)}</span></div></div>
+                ${part}
+                <div class="rec-meta"><span>التاريخ <b>${escapeHtml(i.date)}</b></span><span>المستلم <b>${escapeHtml(i.recipient)}</b></span>${i.machine ? `<span>الماكينة <b>${escapeHtml(i.machine)}</b></span>` : ''}<span>الوزن <b>${stFmt(i.weight)} كجم</b></span>${cost}</div>
+                ${i.note ? `<div class="rec-meta"><span>ملاحظات <b>${escapeHtml(i.note)}</b></span></div>` : ''}
+                <div class="rec-meta"><span>سجّله <b>${escapeHtml(displayName(i.by || ''))}</b></span></div>
+                ${canIssue() ? `<div class="rec-actions"><button type="button" class="btn btn-danger" onclick="deleteIssue('${i.id}')">حذف</button></div>` : ''}
+            </article>`;
+        }).join('') : '<div class="empty">لا يوجد صرف مسجّل بعد.</div>';
+    }
+    // --- اختيار الصنف ---
+    function stItemSearch() {
+        const box = document.getElementById('st-item-input'), list = document.getElementById('st-item-list');
+        if (!box || !list) return;
+        const tokens = normalizeAr(box.value).split(' ').filter(Boolean);
+        const rows = stockItems().filter(s => tokens.every(t => normalizeAr([s.material, s.shape, s.dims].join(' ')).includes(t)))
+            .sort((x, y) => x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 40);
+        list.innerHTML = rows.length ? rows.map(s => `<div class="ci" onmousedown="stPickKey(decodeURIComponent('${encodeURIComponent(s.key)}'))"><span>${escapeHtml(s.shape)} ${escapeHtml(s.material)} — ${escapeHtml(s.dims)}</span><small>متبقي ${stFmt(s.remQty)} ${unitLabel(s.unit)}</small></div>`).join('')
+            : '<div class="ci"><small>لا توجد أصناف مطابقة (المخزون من المشتريات المقبولة)</small></div>';
+        list.style.display = 'block';
+    }
+    function stItemHide() { const l = document.getElementById('st-item-list'); if (l) l.style.display = 'none'; }
+    function stCurItem() { const k = document.getElementById('st-item-key').value; return k ? stockItems().find(s => s.key === k) || null : null; }
+    function stPickKey(key) {
+        if (!canIssue()) return;
+        const s = stockItems().find(x => x.key === key); if (!s) return;
+        document.getElementById('st-item-key').value = key;
+        document.getElementById('st-item-input').value = `${s.shape} ${s.material} — ${s.dims}`;
+        stItemHide();
+        const isPc = s.unit !== 'm';
+        document.getElementById('st-mode-wrap').style.display = isPc ? '' : 'none';
+        document.getElementById('st-mode').value = 'full';
+        document.getElementById('st-unit').innerText = unitLabel(s.unit);
+        document.getElementById('st-sub').innerText = `المتبقي الآن: ${stFmt(s.remQty)} ${unitLabel(s.unit)} (${stFmt(s.remKg)} كجم)`;
+        stBuildPartDims(s);
+        stModeChanged();
+        const f = document.getElementById('stock-form'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function stBuildPartDims(s) {
+        const names = shapes[s.shape] || [];
+        const lst = (s.sample.dimensionsList && s.sample.dimensionsList.length) ? s.sample.dimensionsList : getNormalizedDimensionsCm(s.sample).map(d => ({ name: d.name, value: d.cm, unit: 'cm' }));
+        const c = document.getElementById('st-part-dims');
+        c.innerHTML = names.map(n => {
+            const d = lst.find(x => x.name === n) || { value: '', unit: 'mm' };
+            return `<div style="display:flex;gap:6px;align-items:center;margin:4px 0;"><span style="min-width:60px;font-weight:700;">${escapeHtml(n)}</span><input type="number" class="st-dim-val" data-name="${escapeHtml(n)}" step="any" min="0" inputmode="decimal" value="${escapeHtml(String(d.value))}" oninput="stCalc()" style="flex:1;"><select class="st-dim-unit" onchange="stCalc()" style="width:auto;">${ALLOWED_UNITS.map(u => `<option value="${u}" ${u === d.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></div>`;
+        }).join('');
+    }
+    function stModeChanged() {
+        const s = stCurItem(); if (!s) return;
+        const mode = s.unit === 'm' ? 'len' : document.getElementById('st-mode').value;
+        document.getElementById('st-part-wrap').style.display = mode === 'part' ? '' : 'none';
+        document.getElementById('st-qty-label').innerText = mode === 'part' ? 'عدد القطع بهذه الأبعاد (مطلوب):' : (s.unit === 'm' ? 'الكمية المصروفة بالمتر (مطلوب):' : 'عدد القطع المصروفة (مطلوب):');
+        document.getElementById('st-unit').innerText = mode === 'part' ? 'قطعة' : unitLabel(s.unit);
+        stCalc();
+    }
+    // يحسب وزن الصرف الحالي (ويُستخدم عند الحفظ)
+    function stWeightNow(s) {
+        const q = parseFloat(document.getElementById('st-qty').value) || 0;
+        const mode = s.unit === 'm' ? 'len' : document.getElementById('st-mode').value;
+        let kg = 0, part = null;
+        if (mode === 'len') kg = q * s.w.perM;
+        else if (mode === 'full') kg = q * s.w.piece;
+        else {
+            const vals = document.querySelectorAll('.st-dim-val'), units = document.querySelectorAll('.st-dim-unit');
+            const d = {}; part = [];
+            for (let i = 0; i < vals.length; i++) { const v = parseFloat(vals[i].value) || 0; d[vals[i].getAttribute('data-name')] = toCm(v, units[i].value); part.push({ name: vals[i].getAttribute('data-name'), value: v, unit: units[i].value }); }
+            kg = parseFloat(calculateWeightCore(s.shape, s.material, q, d).total) || 0;
+        }
+        return { q, mode, kg, part };
+    }
+    function stCalc() {
+        const box = document.getElementById('st-weight'); if (!box) return;
+        const s = stCurItem(); if (!s) { box.innerText = 'الوزن: —'; return; }
+        const w = stWeightNow(s);
+        const cost = canReadAccounts() && s.pricePerKg > 0 && w.kg > 0 ? ` — التكلفة التقريبية ${fmtMoney(w.kg * s.pricePerKg)} جنيه` : '';
+        box.innerText = w.kg > 0 ? `الوزن: ${stFmt(w.kg)} كجم${cost}` : 'الوزن: —';
+    }
+    function stReset() {
+        ['st-item-key', 'st-item-input', 'st-recipient', 'st-machine', 'st-qty', 'st-note'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
+        document.getElementById('st-part-dims').innerHTML = '';
+        document.getElementById('st-part-wrap').style.display = 'none';
+        document.getElementById('st-mode-wrap').style.display = 'none';
+        document.getElementById('st-sub').innerText = 'اختر الصنف المراد صرفه.';
+        document.getElementById('st-err').innerText = '';
+        document.getElementById('st-unit').innerText = '';
+        document.getElementById('st-date').value = new Date().toISOString().split('T')[0];
+        stCalc();
+    }
+    async function saveIssue() {
+        if (!canIssue()) { alert('ليس لديك صلاحية تسجيل الصرف.'); return; }
+        const err = document.getElementById('st-err');
+        const s = stCurItem();
+        if (!s) { err.innerText = 'اختر الصنف أولاً.'; return; }
+        const date = document.getElementById('st-date').value, rec = document.getElementById('st-recipient').value.trim();
+        if (!date) { err.innerText = 'تاريخ الصرف مطلوب.'; return; }
+        if (!rec) { err.innerText = 'اسم المستلم مطلوب.'; document.getElementById('st-recipient').focus(); return; }
+        const w = stWeightNow(s);
+        if (!(w.q > 0)) { err.innerText = 'أدخل كمية أكبر من صفر.'; document.getElementById('st-qty').focus(); return; }
+        if (w.mode === 'part' && (w.part.some(d => !(d.value > 0)) || !(w.kg > 0))) { err.innerText = 'أدخل كل أبعاد الجزء المستخدم (أكبر من صفر).'; return; }
+        if (!(w.kg > 0)) { err.innerText = 'تعذّر حساب الوزن لهذا الصنف — راجع الأبعاد.'; return; }
+        const remAfterKg = s.remKg - w.kg;
+        if (remAfterKg < -0.005 && !confirm(`الكمية أكبر من المتبقي (${stFmt(s.remKg)} كجم). هل تريد المتابعة وتسجيل عجز؟`)) return;
+        err.innerText = '';
+        const id = newId();
+        const rec2 = sanitizeIssue({
+            id, date, recipient: rec, machine: document.getElementById('st-machine').value.trim(), material: s.material, shape: s.shape, dims: s.dims, key: s.key,
+            mode: w.mode, qty: w.q, unit: w.mode === 'part' ? 'pc' : s.unit, weight: Math.round(w.kg * 1000) / 1000, part: w.part || undefined,
+            note: document.getElementById('st-note').value.trim(), by: session.email || '', at: new Date().toISOString()
+        });
+        if (!rec2) { err.innerText = 'بيانات غير صالحة.'; return; }
+        issues['iss_' + id] = rec2;
+        queueOp(`issues/iss_${id}`, rec2);
+        queueLog('issue_add', `صرف: ${s.shape} ${s.material} | ${s.dims} | ${stFmt(w.q)} ${w.mode === 'part' ? 'قطعة (جزء)' : unitLabel(s.unit)} | المستلم ${rec}`);
+        stReset();
+        renderStock();
+        await saveAndSyncAll(false);
+    }
+    async function deleteIssue(id) {
+        if (!canIssue()) return;
+        const k = 'iss_' + id, i = issues[k]; if (!i) return;
+        if (!confirm(`حذف تسجيل الصرف؟\n${i.shape} ${i.material} | ${i.dims}\nالمستلم: ${i.recipient} | ${i.date}`)) return;
+        delete issues[k];
+        queueOp(`issues/${k}`, null);
+        queueLog('issue_delete', `حذف صرف: ${i.shape} ${i.material} | ${i.dims} | ${stFmt(i.qty)} | المستلم ${i.recipient}`);
+        renderStock();
+        await saveAndSyncAll(false);
+    }
+
     function accItemLabel(it) { return `${it.shape} ${it.material} — ${it.dimensions}`; }
     function accItemSearch() {
         const box = document.getElementById('acc-item-input'), list = document.getElementById('acc-item-list');
@@ -5277,7 +5565,7 @@
     // ===== حذف كل البيانات (للأدمن فقط، بتأكيد كلمة المرور) =====
     function openWipeModal() {
         if (!isAdminUser()) { alert('هذا الإجراء متاح لحساب الأدمن فقط.'); return; }
-        document.getElementById('wipe-counts').innerText = `النواقص: ${records.shortages.length} — المشتريات والمرتجعات: ${records.purchases.length} — بيانات الحسابات والفواتير: ${Object.keys(accounts).length + Object.keys(invoices).length}`;
+        document.getElementById('wipe-counts').innerText = `النواقص: ${records.shortages.length} — المشتريات والمرتجعات: ${records.purchases.length} — بيانات الحسابات والفواتير: ${Object.keys(accounts).length + Object.keys(invoices).length} — تسجيلات الصرف: ${Object.keys(issues).length}`;
         document.getElementById('wipe-pw').value = '';
         document.getElementById('wipe-err').innerText = '';
         const go = document.getElementById('wipe-go'); if (go) go.disabled = false;
@@ -5298,10 +5586,12 @@
             err.innerText = (e instanceof AuthError && /PASSWORD|CREDENTIAL|INVALID|EMAIL/i.test(String(e.message))) ? 'كلمة المرور غير صحيحة.' : 'تعذر التحقق من كلمة المرور. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.';
             return;
         }
-        const nS = records.shortages.length, nP = records.purchases.length, accKeys = Object.keys(accounts).concat(Object.keys(invoices));
+        const nI = Object.keys(issues).length, nS = records.shortages.length, nP = records.purchases.length, accKeys = Object.keys(accounts).concat(Object.keys(invoices));
         records.shortages.forEach(r => queueOp(`shortages/${r.id}`, null));
         records.purchases.forEach(r => queueOp(`purchases/${r.id}`, null));
         accKeys.forEach(k => queueOp(`accounts/${k}`, null));
+        Object.keys(issues).forEach(k => queueOp(`issues/${k}`, null));
+        issues = {};
         records.shortages = []; records.purchases = []; accounts = {}; invoices = {};
         queueLog('wipe_all', `حذف كل البيانات: ${nS} نقص، ${nP} مشتريات/مرتجعات، ${accKeys.length} سجل حسابات (الأشكال والخامات والإعدادات لم تُحذف)`);
         closeWipeModal();
