@@ -707,6 +707,10 @@
                 <label>من <input type="date" id="rec-from" onchange="onDateFilter()"></label>
                 <label>إلى <input type="date" id="rec-to" onchange="onDateFilter()"></label>
                 <button type="button" class="btn btn-ghost" id="rec-date-clear" style="display:none;" onclick="clearDateFilter()">مسح التاريخ</button></div>
+            <div class="chips no-print" id="view-mode-chips" style="margin:6px 0;">
+                <button type="button" class="chip" id="vm-group" onclick="setViewMode('group')">🗂️ تجميع حسب الخامة</button>
+                <button type="button" class="chip" id="vm-flat" onclick="setViewMode('flat')">🕒 الأحدث أولاً (بدون تجميع)</button>
+            </div>
             <div id="family-chips" class="chips"></div>
             <div id="records-summary" class="summary"></div>
             <div id="records-list"></div>
@@ -4269,6 +4273,12 @@
         renderRecords();
     }
 
+    let viewMode = (function () { try { return localStorage.getItem('sp_view_mode_v1') === 'flat' ? 'flat' : 'group'; } catch (e) { return 'group'; } })();
+    function setViewMode(m) {
+        viewMode = m === 'flat' ? 'flat' : 'group';
+        try { localStorage.setItem('sp_view_mode_v1', viewMode); } catch (e) {}
+        renderRecords();
+    }
     function getVisibleRecords(tab) {
         const t = tab || currentTab;
         const st = searchState[t];
@@ -4421,9 +4431,19 @@
             const fx = FAMILY_ORDER.indexOf(materialFamily(x)), fy = FAMILY_ORDER.indexOf(materialFamily(y));
             return fx !== fy ? fx - fy : x.localeCompare(y, 'ar');
         });
+        // الأحدث تاريخاً أولاً داخل كل مجموعة (ثم الأهمية للنواقص، ثم الأحدث تسجيلاً)
+        const dKey = it => String(tab === 'shortages' ? (it.date || '') : (it.arrivalDate || it.purchaseDate || it.date || ''));
         const cmp = tab === 'shortages'
-            ? (p, q) => (q.stars || 0) - (p.stars || 0) || String(p.shape).localeCompare(String(q.shape), 'ar') || (p.id - q.id)
-            : (p, q) => String(p.shape).localeCompare(String(q.shape), 'ar') || String(q.arrivalDate || q.purchaseDate || '').localeCompare(String(p.arrivalDate || p.purchaseDate || ''));
+            ? (p, q) => dKey(q).localeCompare(dKey(p)) || (q.stars || 0) - (p.stars || 0) || (q.id - p.id)
+            : (p, q) => dKey(q).localeCompare(dKey(p)) || (q.id - p.id);
+        const vg = document.getElementById('vm-group'), vf = document.getElementById('vm-flat');
+        if (vg) vg.classList.toggle('active', viewMode === 'group');
+        if (vf) vf.classList.toggle('active', viewMode === 'flat');
+        if (viewMode === 'flat') {
+            const all = list.slice().sort(cmp);
+            listContainer.innerHTML = `<div class="grp-body" style="display:block;">${all.map(cardHtml).join('')}</div>`;
+            return;
+        }
         const forceOpen = !!st.q.trim();
         listContainer.innerHTML = matNames.map(mat => {
             const items = groups[mat].slice().sort(cmp);
