@@ -718,6 +718,34 @@
         </div>
 
         <div id="stock-section" class="card" style="display:none;">
+            <div id="st-perm-box" class="acc-formbox" style="display:none;">
+                <h4 style="margin:0 0 6px;color:var(--primary);">🔐 صلاحية تسجيل الجرد (للأدمن فقط)</h4>
+                <label style="display:block;margin:4px 0;"><input type="checkbox" id="st-perm-info" onchange="setStockPerm('info', this.checked)"> السماح لـ info@superpackegypt.com بتسجيل الجرد</label>
+                <label style="display:block;margin:4px 0;"><input type="checkbox" id="st-perm-laser" onchange="setStockPerm('laser', this.checked)"> السماح لـ Lasercutting@superpackegypt.com بتسجيل الجرد</label>
+                <div class="recv-sub">التسوية متاحة للأدمن فقط دائماً.</div>
+            </div>
+            <div id="count-form" class="acc-formbox" style="display:none;">
+                <h4 style="margin:0 0 8px;color:var(--primary);">📋 جرد (العدد في اليد) / ⚖️ تسوية</h4>
+                <div class="form-group combo"><label>اختر صنفاً معروفاً (اختياري) أو أدخل الشكل والخامة والأبعاد بالأسفل:</label>
+                    <input type="text" id="ct-item-input" autocomplete="off" placeholder="🔍 ابحث عن صنف..." oninput="ctItemSearch()" onfocus="ctItemSearch()" onblur="setTimeout(ctItemHide,180)">
+                    <div id="ct-item-list" class="combo-list"></div></div>
+                <div class="form-grid">
+                    <div class="form-group"><label>العملية:</label><select id="ct-op" onchange="ctInfo()"></select></div>
+                    <div class="form-group"><label>الشكل:</label><select id="ct-shape" onchange="ctShapeChanged()"></select></div>
+                    <div class="form-group"><label>الخامة:</label><select id="ct-material" onchange="ctInfo()"></select></div>
+                    <div class="form-group"><label>تاريخ الجرد — يُحسب أول اليوم (مطلوب):</label><input type="date" id="ct-date"></div>
+                </div>
+                <div id="ct-dims"></div>
+                <div class="form-group"><label>العدد في اليد (مطلوب):</label>
+                    <div class="ex-row"><input type="number" id="ct-qty" step="any" min="0" inputmode="decimal" oninput="ctInfo()"><span id="ct-unit" class="unit-big"></span></div></div>
+                <div class="recv-sub" id="ct-info"></div>
+                <div class="form-group"><label>ملاحظات (اختياري):</label><input type="text" id="ct-note" maxlength="200"></div>
+                <div id="ct-err" class="recv-warn"></div>
+                <div class="btn-row">
+                    <button class="btn btn-primary" onclick="saveCount()">💾 حفظ</button>
+                    <button class="btn btn-secondary" onclick="ctReset()">مسح الحقول</button>
+                </div>
+            </div>
             <div id="stock-form" class="acc-formbox" style="display:none;">
                 <h4 style="margin:0 0 8px;color:var(--primary);">📤 تسجيل صرف</h4>
                 <div class="form-group combo"><label>الصنف المصروف (اكتب حروفاً من الخامة أو الشكل أو المقاس):</label>
@@ -746,8 +774,9 @@
             <div class="list-head"><h2>📦 المخزون المتبقي</h2></div>
             <div class="search-row"><input type="text" id="st-search" placeholder="ابحث بالخامة أو الشكل أو المقاس..." oninput="renderStock()"></div>
             <div class="chips no-print" style="margin:6px 0;">
-                <button type="button" class="chip" id="st-f-avail" onclick="stSetFilter('avail')">المتوفر فقط</button>
-                <button type="button" class="chip" id="st-f-all" onclick="stSetFilter('all')">الكل (بما فيه المنتهي)</button>
+                <button type="button" class="chip" id="st-f-avail" onclick="stSetFilter('avail')">المجرود والمتوفر</button>
+                <button type="button" class="chip" id="st-f-counted" onclick="stSetFilter('counted')">كل المجرود (بما فيه المنتهي)</button>
+                <button type="button" class="chip" id="st-f-uncounted" onclick="stSetFilter('uncounted')">لم يُجرد بعد</button>
             </div>
             <div id="st-list"></div>
             <div class="list-head" style="margin-top:18px;"><h2>🧾 سجل الصرف</h2></div>
@@ -974,6 +1003,14 @@
     </div>
 </div>
 
+<div id="mv-modal" class="recv-overlay" onclick="if(event.target===this)closeMoves()">
+    <div class="recv-box" style="max-width:760px;width:100%;max-height:90vh;overflow:auto;">
+        <h3 id="mv-title">حركة الصنف</h3>
+        <div class="recv-sub" id="mv-sub"></div>
+        <div id="mv-body"></div>
+        <div class="btn-row" style="margin-top:10px;"><button type="button" class="btn btn-secondary" onclick="closeMoves()">إغلاق</button></div>
+    </div>
+</div>
 <div id="nas-modal" class="recv-overlay" onclick="if(event.target===this)closeInvFile()" ondragover="event.preventDefault()" ondrop="nasDrop(event)">
     <div class="recv-box">
         <h3>📎 ملف صورة الفاتورة (على الـ NAS)</h3>
@@ -1706,6 +1743,8 @@
             localStorage.setItem('ws_suppliers_v1', JSON.stringify(suppliers));
             localStorage.setItem('ws_standards_v1', JSON.stringify(standards));
             localStorage.setItem('ws_issues_v1', JSON.stringify(issues));
+            localStorage.setItem('ws_stcounts_v1', JSON.stringify(stCounts));
+            localStorage.setItem('ws_stockperm_v1', JSON.stringify(stockPerm));
             localStorage.setItem('ws_supplier_lists_v1', JSON.stringify(supplierLists));
             localStorage.setItem(STORAGE_KEYS.lastLocalSyncTs, String(lastLocalEditTime));
         } catch (e) {
@@ -1993,6 +2032,8 @@
             shapeUnits: Object.assign({}, c.shapeUnits),
             standards: Object.assign({}, c.standards),
             issues: Object.assign({}, c.issues),
+            counts: Object.assign({}, c.counts),
+            stockPerm: Object.assign({}, c.stockPerm),
             accounts: Object.assign({}, c.accounts)
         };
         // نعيد تطبيق التعديلات المعلقة فوق نسخة السيرفر حتى لا تختفي
@@ -2024,6 +2065,10 @@
         const newIss = {};
         Object.keys(maps.issues).forEach(k => { const s = sanitizeIssue(maps.issues[k]); if (s) newIss[k] = s; });
         issues = newIss;
+        const newCnt = {};
+        Object.keys(maps.counts).forEach(k => { const s = sanitizeCount(maps.counts[k]); if (s) newCnt[k] = s; });
+        stCounts = newCnt;
+        stockPerm = { info: maps.stockPerm.info === true, laser: maps.stockPerm.laser === true };
         const newAcc = {}, newInv = {};
         if (canReadAccounts()) Object.keys(maps.accounts).forEach(k => {
             const v = maps.accounts[k];
@@ -2087,14 +2132,14 @@
             }
 
             setSyncStatus('جاري التحديث من السيرفر...');
-            const names = ['shortages', 'purchases', 'shapes', 'materials', 'shapeUnits', 'standards', 'issues'];
+            const names = ['shortages', 'purchases', 'shapes', 'materials', 'shapeUnits', 'standards', 'issues', 'counts', 'stockPerm'];
             if (canReadAccounts()) names.push('accounts');
             const responses = await Promise.all(names.map(n => dbRequest('GET', n)));
             for (const r of responses) {
                 if (!r.ok) throw new HttpError(r.status);
             }
             const parts = await Promise.all(responses.map(readJson));
-            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {}, shapeUnits: parts[4] || {}, standards: parts[5] || {}, issues: parts[6] || {}, accounts: parts[7] || {} };
+            const cloud = { shortages: parts[0] || {}, purchases: parts[1] || {}, shapes: parts[2] || {}, materials: parts[3] || {}, shapeUnits: parts[4] || {}, standards: parts[5] || {}, issues: parts[6] || {}, counts: parts[7] || {}, stockPerm: parts[8] || {}, accounts: parts[9] || {} };
 
             maybeReconcileLocal(cloud.shortages, cloud.purchases);
             applyCloudSnapshot(cloud);
@@ -2897,6 +2942,8 @@
     let suppliers = safeJsonParse(localStorage.getItem('ws_suppliers_v1'), null) || {};
     let standards = safeJsonParse(localStorage.getItem('ws_standards_v1'), null) || {};
     let issues = safeJsonParse(localStorage.getItem('ws_issues_v1'), null) || {};
+    let stCounts = safeJsonParse(localStorage.getItem('ws_stcounts_v1'), null) || {};
+    let stockPerm = safeJsonParse(localStorage.getItem('ws_stockperm_v1'), null) || {};
     let supplierLists = safeJsonParse(localStorage.getItem('ws_supplier_lists_v1'), null) || {};
     if (typeof suppliers !== 'object' || Array.isArray(suppliers)) suppliers = {};
     if (typeof supplierLists !== 'object' || Array.isArray(supplierLists)) supplierLists = {};
@@ -4069,10 +4116,20 @@
         catch (e) { document.getElementById('nas-msg').innerText = 'تعذّر النسخ تلقائياً — انسخ النص يدوياً من الخانة.'; }
     }
     // ============================================================
-    //  الصرف والمتبقي — المتبقي = المشتريات المقبولة − الصرف (الجميع يرى، والتسجيل لمن يملك الصلاحية)
+    //  الصرف والمتبقي والجرد — المتبقي يُحسب فقط للأصناف التي تم جردها
+    //  المتبقي = آخر جرد/تسوية (أول اليوم) + المستلم − المصروف بعده
     // ============================================================
     const ISSUE_WRITER_EMAILS = ['info@superpackegypt.com', 'lasercutting@superpackegypt.com'];
-    function canIssue() { return isAdminUser() || ISSUE_WRITER_EMAILS.indexOf(String(session.email || '').toLowerCase()) >= 0; }
+    function emailLc() { return String(session.email || '').toLowerCase(); }
+    function canIssue() { return isAdminUser() || ISSUE_WRITER_EMAILS.indexOf(emailLc()) >= 0; }
+    function canCount() {
+        if (isAdminUser()) return true;
+        const e = emailLc();
+        if (e === 'info@superpackegypt.com') return stockPerm.info === true;
+        if (e === 'lasercutting@superpackegypt.com') return stockPerm.laser === true;
+        return false;
+    }
+    function canAdjust() { return isAdminUser(); }
     function sanitizeIssue(v) {
         if (!v || typeof v !== 'object') return null;
         const out = {
@@ -4091,8 +4148,29 @@
         if (part.length) out.part = part;
         return out;
     }
+    function sanitizeCount(v) {
+        if (!v || typeof v !== 'object') return null;
+        const qty = Number(v.qty);
+        const out = {
+            id: Number(v.id) || 0, kind: v.kind === 'adjust' ? 'adjust' : 'count', date: String(v.date || ''),
+            material: String(v.material || ''), shape: String(v.shape || ''), dims: String(v.dims || '').slice(0, 300),
+            key: String(v.key || ''), unit: v.unit === 'm' ? 'm' : 'pc', qty: isFinite(qty) && qty >= 0 ? qty : -1
+        };
+        if (!out.id || !out.date || !out.material || !out.shape || !out.key || out.qty < 0) return null;
+        const dl = Array.isArray(v.dimsList) ? v.dimsList : Object.values(v.dimsList || {});
+        out.dimsList = dl.filter(d => d && typeof d === 'object').map(d => ({ name: String(d.name || ''), value: Number(d.value) || 0, unit: ALLOWED_UNITS.includes(d.unit) ? d.unit : 'mm' })).filter(d => d.name);
+        if (v.book !== undefined && v.book !== null && isFinite(Number(v.book))) out.book = Number(v.book);
+        if (v.note) out.note = String(v.note).slice(0, 200);
+        if (v.by) out.by = String(v.by);
+        if (v.at) out.at = String(v.at);
+        return out;
+    }
     function stDimMap(cmList) { const d = {}; cmList.forEach(x => { d[x.name] = x.cm; }); return d; }
     function stKeyOf(it) { return it.material + '|' + it.shape + '|' + dimsKeyFor(it.shape, getNormalizedDimensionsCm(it)); }
+    function stSampleList(s) {
+        return (s.dimensionsList && s.dimensionsList.length) ? s.dimensionsList : getNormalizedDimensionsCm(s).map(d => ({ name: d.name, value: d.cm, unit: 'cm' }));
+    }
+    function stDimsText(list) { return list.map(d => `${d.name}: ${d.value} ${d.unit}`).join(' × '); }
     // وزن القطعة الكاملة، ووزن المتر الواحد (للأشكال التي تُستلم بالمتر)
     function stUnitWeights(it) {
         const cmList = getNormalizedDimensionsCm(it);
@@ -4100,33 +4178,48 @@
         const L = (cmList.find(d => isLengthDim(d.name)) || {}).cm || 0;
         return { piece: w1, perM: L > 0 ? w1 * 100 / L : w1 };
     }
-    function stLotKg(it) {
-        const u = it.unit || shapeUnit(it.shape), q = Number(it.actualQty) || 0, w = stUnitWeights(it);
-        return q * (u === 'm' ? w.perM : w.piece);
-    }
+    function stIssueDelta(i, unit, w) { return unit === 'm' ? i.qty : (w.piece > 0 ? i.weight / w.piece : i.qty); }
+    const rnd4 = n => Math.round(n * 10000) / 10000;
     function stockItems() {
         const m = {};
+        const money = canReadAccounts();
+        const grp = (key, sample, unit, dims) => (m[key] = m[key] || { key, material: sample.material, shape: sample.shape, dims, sample, unit, purchases: [], issues: [], cnts: [], boughtQty: 0, pricedKg: 0, pricedMoney: 0 });
         records.purchases.filter(r => r.accepted !== false && r.actualQty !== undefined).forEach(it => {
-            const k = stKeyOf(it);
-            const s = m[k] = m[k] || { key: k, material: it.material, shape: it.shape, dims: it.dimensions, sample: it, unit: it.unit || shapeUnit(it.shape), boughtQty: 0, boughtKg: 0, pricedKg: 0, pricedMoney: 0, issuedQty: 0, issuedKg: 0, partKg: 0, lastDate: '' };
-            const q = Number(it.actualQty) || 0, kg = stLotKg(it);
-            s.boughtQty += q; s.boughtKg += kg;
-            const a = canReadAccounts() ? accounts[String(it.id)] : null;
-            if (a && a.total > 0) { s.pricedKg += kg; s.pricedMoney += Number(a.total) || 0; }
-            const d = purchaseSortKey(it); if (d > s.lastDate) s.lastDate = d;
+            const s = grp(stKeyOf(it), it, it.unit || shapeUnit(it.shape), it.dimensions);
+            s.purchases.push(it);
         });
-        Object.values(issues).forEach(i => {
-            const s = m[i.key];
-            if (!s) return;
-            s.issuedKg += i.weight;
-            if (i.mode === 'len') s.issuedQty += i.qty;
-            if (i.mode === 'part') s.partKg += i.weight;
+        Object.values(stCounts).forEach(c => {
+            const s = grp(c.key, { shape: c.shape, material: c.material, dimensionsList: c.dimsList, dimensions: c.dims }, shapeUnit(c.shape), c.dims);
+            s.cnts.push(c);
         });
+        Object.values(issues).forEach(i => { if (m[i.key]) m[i.key].issues.push(i); });
         return Object.values(m).map(s => {
-            const w = stUnitWeights(s.sample);
-            s.w = w;
-            if (s.unit === 'm') { s.remQty = s.boughtQty - s.issuedQty; s.remKg = s.remQty * w.perM; }
-            else { s.remKg = s.boughtKg - s.issuedKg; s.remQty = w.piece > 0 ? s.remKg / w.piece : s.boughtQty; }
+            const w = s.w = stUnitWeights(s.sample), perUnit = s.unit === 'm' ? w.perM : w.piece;
+            const ev = [];
+            s.purchases.forEach(it => {
+                const q = Number(it.actualQty) || 0;
+                s.boughtQty += q;
+                const a = money ? accounts[String(it.id)] : null;
+                if (a && a.total > 0) { s.pricedKg += q * perUnit; s.pricedMoney += Number(a.total) || 0; }
+                ev.push({ type: 'recv', ord: 1, id: it.id, date: it.arrivalDate || it.purchaseDate || it.date || '', qty: q, text: 'استلام مشتريات' });
+            });
+            s.issues.forEach(i => ev.push({ type: 'issue', ord: 2, id: i.id, date: i.date, qty: stIssueDelta(i, s.unit, w), ref: i,
+                text: 'صرف — ' + i.recipient + (i.machine ? ' / ماكينة ' + i.machine : '') + (i.mode === 'part' ? ' (جزء من قطعة)' : '') }));
+            s.cnts.forEach(c => ev.push({ type: c.kind, kind: c.kind, ord: 0, id: c.id, date: c.date, qty: c.qty, ref: c, text: '' }));
+            ev.sort((a, b) => a.date.localeCompare(b.date) || a.ord - b.ord || a.id - b.id);
+            let bal = null, sinceRecv = 0, sinceIssued = 0, last = null;
+            ev.forEach(e => {
+                if (e.type === 'count' || e.type === 'adjust') {
+                    e.book = bal; e.diff = bal === null ? null : rnd4(e.qty - bal);
+                    bal = e.qty; sinceRecv = 0; sinceIssued = 0; last = e;
+                } else if (bal !== null) {
+                    if (e.type === 'recv') { bal += e.qty; sinceRecv += e.qty; } else { bal -= e.qty; sinceIssued += e.qty; }
+                    bal = rnd4(bal);
+                }
+                e.bal = bal;
+            });
+            s.events = ev; s.counted = last !== null; s.last = last; s.sinceRecv = sinceRecv; s.sinceIssued = sinceIssued;
+            s.remQty = bal; s.remKg = bal === null ? null : bal * perUnit;
             s.pricePerKg = s.pricedKg > 0 ? s.pricedMoney / s.pricedKg : 0;
             return s;
         });
@@ -4138,32 +4231,47 @@
     function renderStock() {
         const form = document.getElementById('stock-form');
         if (form) form.style.display = canIssue() ? '' : 'none';
+        const cform = document.getElementById('count-form');
+        if (cform) cform.style.display = canCount() ? '' : 'none';
+        const pbox = document.getElementById('st-perm-box');
+        if (pbox) pbox.style.display = isAdminUser() ? '' : 'none';
+        const pi = document.getElementById('st-perm-info'), pl = document.getElementById('st-perm-laser');
+        if (pi) pi.checked = stockPerm.info === true; if (pl) pl.checked = stockPerm.laser === true;
+        if (canCount()) ctPrepare();
         const dEl = document.getElementById('st-date'); if (dEl && !dEl.value) dEl.value = new Date().toISOString().split('T')[0];
-        const fa = document.getElementById('st-f-avail'), fl = document.getElementById('st-f-all');
-        if (fa) fa.classList.toggle('active', stFilter === 'avail'); if (fl) fl.classList.toggle('active', stFilter === 'all');
+        ['avail', 'counted', 'uncounted'].forEach(f => { const b = document.getElementById('st-f-' + f); if (b) b.classList.toggle('active', stFilter === f); });
         const money = canReadAccounts();
         const items = stockItems();
         const tk = stSearchTokens('st-search');
         let rows = items.filter(s => tk.every(t => normalizeAr([s.material, s.shape, s.dims].join(' ')).includes(t)));
-        if (stFilter === 'avail') rows = rows.filter(s => s.remKg > 0.005 || s.remQty > 0.0005);
+        if (stFilter === 'avail') rows = rows.filter(s => s.counted && (s.remQty > 0.0005 || s.remKg > 0.005));
+        else if (stFilter === 'counted') rows = rows.filter(s => s.counted);
+        else rows = rows.filter(s => !s.counted);
         rows.sort((x, y) => x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar') || String(x.dims).localeCompare(String(y.dims), 'ar'));
         const list = document.getElementById('st-list');
+        const keyJs = s => `decodeURIComponent('${encodeURIComponent(s.key)}')`;
         if (list) list.innerHTML = rows.length ? rows.map(s => {
-            const neg = s.remKg < -0.005 || s.remQty < -0.0005;
             const uL = unitLabel(s.unit);
-            const boughtTxt = `${stFmt(s.boughtQty)} ${uL}`;
-            const issuedTxt = s.unit === 'm' ? `${stFmt(s.issuedQty)} متر` : `${stFmt(s.w.piece > 0 ? s.issuedKg / s.w.piece : 0)} قطعة (${stFmt(s.issuedKg)} كجم)`;
-            const remTxt = s.unit === 'm' ? `${stFmt(s.remQty)} متر (${stFmt(s.remKg)} كجم)` : `${stFmt(s.remQty)} قطعة (${stFmt(s.remKg)} كجم)`;
+            const color = FAMILY_META[materialFamily(s.material)].color;
+            const head = `<div class="rec-top"><div class="rec-title"><span class="rec-shape">${escapeHtml(s.shape)}</span><span class="rec-mat">${escapeHtml(s.material)}</span></div></div>
+                <div class="spec"><div class="cell"><span class="lbl">المقاس</span><span class="val">${escapeHtml(s.dims)}</span></div></div>`;
+            const btns = `<div class="rec-actions"><button type="button" class="btn btn-ghost" onclick="openMoves(${keyJs(s)})">📜 حركة الصنف</button>`
+                + (canIssue() ? `<button type="button" class="btn btn-primary" onclick="stPickKey(${keyJs(s)})">📤 صرف</button>` : '')
+                + (canCount() ? `<button type="button" class="btn btn-secondary" onclick="ctPickKey(${keyJs(s)})">${s.counted ? '⚖️ تسوية' : '📋 جرد'}</button>` : '') + `</div>`;
+            if (!s.counted) {
+                return `<article class="rec" style="--fam:${color}">${head}
+                    <div class="rec-meta"><span style="color:#b36a00;"><b>لم يُجرد بعد</b> — لا يُحسب له متبقٍ</span><span>مستلم في البرنامج <b>${stFmt(s.boughtQty)} ${uL}</b></span></div>${btns}</article>`;
+            }
+            const neg = s.remQty < -0.0005;
+            const remTxt = `${stFmt(s.remQty)} ${uL} (${stFmt(s.remKg)} كجم)`;
+            const lastTxt = `${s.last.kind === 'adjust' ? 'تسوية' : 'جرد'} ${s.last.date}: ${stFmt(s.last.qty)} ${uL}`;
             const val = money && s.pricePerKg > 0 ? `<div class="rec-meta"><span>قيمة المتبقي التقريبية <b>${fmtMoney(Math.max(0, s.remKg) * s.pricePerKg)} جنيه</b></span><span>متوسط سعر الكيلو <b>${fmtMoney(s.pricePerKg)}</b></span></div>` : '';
-            return `<article class="rec purchased" style="--fam:${FAMILY_META[materialFamily(s.material)].color}">
-                <div class="rec-top"><div class="rec-title"><span class="rec-shape">${escapeHtml(s.shape)}</span><span class="rec-mat">${escapeHtml(s.material)}</span>${neg ? '<span class="badge-rej">عجز — الصرف أكبر من المستلم</span>' : ''}</div></div>
-                <div class="spec"><div class="cell"><span class="lbl">المقاس</span><span class="val">${escapeHtml(s.dims)}</span></div></div>
-                <div class="rec-meta"><span>مستلم <b>${escapeHtml(boughtTxt)}</b></span><span>مصروف <b>${escapeHtml(issuedTxt)}</b></span></div>
+            return `<article class="rec purchased" style="--fam:${color}">${head}
+                ${neg ? '<div class="rec-meta"><span class="badge-rej">عجز — الصرف أكبر من الرصيد</span></div>' : ''}
+                <div class="rec-meta"><span>${escapeHtml(lastTxt)}</span><span>مستلم بعده <b>${stFmt(s.sinceRecv)}</b></span><span>مصروف بعده <b>${stFmt(s.sinceIssued)}</b></span></div>
                 <div class="rec-meta" style="font-size:1.05rem;"><span style="color:${neg ? '#b3362a' : '#1d7a46'};">المتبقي <b>${escapeHtml(remTxt)}</b></span></div>
-                ${val}
-                ${canIssue() ? `<div class="rec-actions"><button type="button" class="btn btn-primary" onclick="stPickKey(decodeURIComponent('${encodeURIComponent(s.key)}'))">📤 صرف من هذا الصنف</button></div>` : ''}
-            </article>`;
-        }).join('') : '<div class="empty">لا توجد أصناف مطابقة. المخزون يُحسب من المشتريات المقبولة بعد تسجيل «العدد الفعلي المشترى».</div>';
+                ${val}${btns}</article>`;
+        }).join('') : '<div class="empty">لا توجد أصناف في هذا العرض. المتبقي يظهر فقط للأصناف التي تم جردها.</div>';
         const lt = stSearchTokens('st-log-search');
         const byKeyPrice = {}; if (money) items.forEach(s => { byKeyPrice[s.key] = s.pricePerKg; });
         const logs = Object.values(issues).filter(i => lt.every(t => normalizeAr([i.recipient, i.machine || '', i.material, i.shape, i.dims, i.date, i.note || ''].join(' ')).includes(t)))
@@ -4184,15 +4292,45 @@
             </article>`;
         }).join('') : '<div class="empty">لا يوجد صرف مسجّل بعد.</div>';
     }
-    // --- اختيار الصنف ---
+    // ---------- حركة الصنف ----------
+    let mvKey = '';
+    function openMoves(key) {
+        const s = stockItems().find(x => x.key === key); if (!s) return;
+        mvKey = key;
+        const uL = unitLabel(s.unit);
+        document.getElementById('mv-title').innerText = `📜 حركة الصنف: ${s.shape} ${s.material}`;
+        document.getElementById('mv-sub').innerText = `${s.dims} — الوحدة: ${uL}. مرتبة من الأقدم إلى الأحدث، والمتبقي بعد كل عملية.`;
+        const cell = 'padding:5px 6px;border-bottom:1px solid #e2e8ee;';
+        const typeName = { recv: 'استلام', issue: 'صرف', count: 'جرد', adjust: 'تسوية' };
+        const rowsHtml = s.events.map(e => {
+            let det = e.text, inn = '', out = '';
+            if (e.type === 'recv') inn = stFmt(e.qty);
+            else if (e.type === 'issue') out = stFmt(e.qty);
+            else {
+                const who = displayName(e.ref.by || '');
+                if (e.type === 'count') det = `العدد في اليد ${stFmt(e.qty)}`;
+                else det = `الدفتري ${e.book === null ? '—' : stFmt(e.book)} ← الفعلي ${stFmt(e.qty)} (فرق ${e.diff === null ? '—' : (e.diff > 0 ? '+' : '') + stFmt(e.diff)})`;
+                det += ` — ${who}` + (e.ref.note ? ` — ${e.ref.note}` : '');
+            }
+            const pre = e.bal === null;
+            const del = (e.type === 'count' || e.type === 'adjust') && isAdminUser() ? ` <button type="button" class="btn btn-danger" style="padding:1px 8px;" onclick="deleteCount('${e.id}')">حذف</button>` : '';
+            const bg = e.type === 'count' || e.type === 'adjust' ? 'background:#fff7e0;' : '';
+            return `<tr style="${bg}${pre ? 'opacity:.55;' : ''}"><td style="${cell}white-space:nowrap;">${escapeHtml(e.date)}</td><td style="${cell}"><b>${typeName[e.type]}</b></td><td style="${cell}">${escapeHtml(det)}${del}</td><td style="${cell}color:#1d7a46;">${inn}</td><td style="${cell}color:#b3362a;">${out}</td><td style="${cell}font-weight:800;">${pre ? '—' : stFmt(e.bal)}</td></tr>`;
+        }).join('');
+        const preNote = s.events.some(e => e.bal === null) ? '<div class="recv-sub">الأسطر الباهتة قبل أول جرد، ولا تدخل في حساب المتبقي.</div>' : '';
+        document.getElementById('mv-body').innerHTML = `${preNote}<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:.85rem;"><thead><tr style="background:#eef2f6;"><th style="${cell}">التاريخ</th><th style="${cell}">العملية</th><th style="${cell}">التفاصيل</th><th style="${cell}">وارد</th><th style="${cell}">صادر</th><th style="${cell}">المتبقي</th></tr></thead><tbody>${rowsHtml || `<tr><td colspan="6" style="${cell}">لا توجد حركات.</td></tr>`}</tbody></table></div>`;
+        document.getElementById('mv-modal').style.display = 'flex';
+    }
+    function closeMoves() { document.getElementById('mv-modal').style.display = 'none'; mvKey = ''; }
+    // ---------- اختيار الصنف للصرف ----------
     function stItemSearch() {
         const box = document.getElementById('st-item-input'), list = document.getElementById('st-item-list');
         if (!box || !list) return;
         const tokens = normalizeAr(box.value).split(' ').filter(Boolean);
         const rows = stockItems().filter(s => tokens.every(t => normalizeAr([s.material, s.shape, s.dims].join(' ')).includes(t)))
-            .sort((x, y) => x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 40);
-        list.innerHTML = rows.length ? rows.map(s => `<div class="ci" onmousedown="stPickKey(decodeURIComponent('${encodeURIComponent(s.key)}'))"><span>${escapeHtml(s.shape)} ${escapeHtml(s.material)} — ${escapeHtml(s.dims)}</span><small>متبقي ${stFmt(s.remQty)} ${unitLabel(s.unit)}</small></div>`).join('')
-            : '<div class="ci"><small>لا توجد أصناف مطابقة (المخزون من المشتريات المقبولة)</small></div>';
+            .sort((x, y) => (y.counted - x.counted) || x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 40);
+        list.innerHTML = rows.length ? rows.map(s => `<div class="ci" onmousedown="stPickKey(decodeURIComponent('${encodeURIComponent(s.key)}'))"><span>${escapeHtml(s.shape)} ${escapeHtml(s.material)} — ${escapeHtml(s.dims)}</span><small>${s.counted ? 'متبقي ' + stFmt(s.remQty) + ' ' + unitLabel(s.unit) : 'لم يُجرد'}</small></div>`).join('')
+            : '<div class="ci"><small>لا توجد أصناف مطابقة</small></div>';
         list.style.display = 'block';
     }
     function stItemHide() { const l = document.getElementById('st-item-list'); if (l) l.style.display = 'none'; }
@@ -4207,14 +4345,14 @@
         document.getElementById('st-mode-wrap').style.display = isPc ? '' : 'none';
         document.getElementById('st-mode').value = 'full';
         document.getElementById('st-unit').innerText = unitLabel(s.unit);
-        document.getElementById('st-sub').innerText = `المتبقي الآن: ${stFmt(s.remQty)} ${unitLabel(s.unit)} (${stFmt(s.remKg)} كجم)`;
+        document.getElementById('st-sub').innerText = s.counted ? `المتبقي الآن: ${stFmt(s.remQty)} ${unitLabel(s.unit)} (${stFmt(s.remKg)} كجم)` : 'هذا الصنف لم يُجرد بعد — سيُسجَّل الصرف دون حساب المتبقي.';
         stBuildPartDims(s);
         stModeChanged();
         const f = document.getElementById('stock-form'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function stBuildPartDims(s) {
         const names = shapes[s.shape] || [];
-        const lst = (s.sample.dimensionsList && s.sample.dimensionsList.length) ? s.sample.dimensionsList : getNormalizedDimensionsCm(s.sample).map(d => ({ name: d.name, value: d.cm, unit: 'cm' }));
+        const lst = stSampleList(s.sample);
         const c = document.getElementById('st-part-dims');
         c.innerHTML = names.map(n => {
             const d = lst.find(x => x.name === n) || { value: '', unit: 'mm' };
@@ -4229,7 +4367,6 @@
         document.getElementById('st-unit').innerText = mode === 'part' ? 'قطعة' : unitLabel(s.unit);
         stCalc();
     }
-    // يحسب وزن الصرف الحالي (ويُستخدم عند الحفظ)
     function stWeightNow(s) {
         const q = parseFloat(document.getElementById('st-qty').value) || 0;
         const mode = s.unit === 'm' ? 'len' : document.getElementById('st-mode').value;
@@ -4274,8 +4411,7 @@
         if (!(w.q > 0)) { err.innerText = 'أدخل كمية أكبر من صفر.'; document.getElementById('st-qty').focus(); return; }
         if (w.mode === 'part' && (w.part.some(d => !(d.value > 0)) || !(w.kg > 0))) { err.innerText = 'أدخل كل أبعاد الجزء المستخدم (أكبر من صفر).'; return; }
         if (!(w.kg > 0)) { err.innerText = 'تعذّر حساب الوزن لهذا الصنف — راجع الأبعاد.'; return; }
-        const remAfterKg = s.remKg - w.kg;
-        if (remAfterKg < -0.005 && !confirm(`الكمية أكبر من المتبقي (${stFmt(s.remKg)} كجم). هل تريد المتابعة وتسجيل عجز؟`)) return;
+        if (s.counted && s.remKg - w.kg < -0.005 && !confirm(`الكمية أكبر من المتبقي (${stFmt(s.remKg)} كجم). هل تريد المتابعة وتسجيل عجز؟`)) return;
         err.innerText = '';
         const id = newId();
         const rec2 = sanitizeIssue({
@@ -4298,6 +4434,130 @@
         delete issues[k];
         queueOp(`issues/${k}`, null);
         queueLog('issue_delete', `حذف صرف: ${i.shape} ${i.material} | ${i.dims} | ${stFmt(i.qty)} | المستلم ${i.recipient}`);
+        renderStock();
+        await saveAndSyncAll(false);
+    }
+    // ---------- الجرد والتسوية ----------
+    function ctPrepare() {
+        const sh = document.getElementById('ct-shape'), ma = document.getElementById('ct-material'), op = document.getElementById('ct-op');
+        if (!sh || !ma || !op) return;
+        const sn = Object.keys(shapes), mn = Object.keys(materials);
+        if (sh.getAttribute('data-n') !== sn.join('|')) { const v = sh.value; sh.innerHTML = '<option value="">— اختر الشكل —</option>' + sn.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''); sh.value = v; sh.setAttribute('data-n', sn.join('|')); }
+        if (ma.getAttribute('data-n') !== mn.join('|')) { const v = ma.value; ma.innerHTML = '<option value="">— اختر الخامة —</option>' + mn.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''); ma.value = v; ma.setAttribute('data-n', mn.join('|')); }
+        const want = canAdjust() ? 'both' : 'count';
+        if (op.getAttribute('data-w') !== want) { const v = op.value || 'count'; op.innerHTML = '<option value="count">جرد — العدد في اليد لأول مرة</option>' + (canAdjust() ? '<option value="adjust">تسوية — جرد ثانٍ لضبط العدد (الأدمن)</option>' : ''); op.value = v === 'adjust' && !canAdjust() ? 'count' : v; op.setAttribute('data-w', want); }
+        const d = document.getElementById('ct-date'); if (d && !d.value) d.value = new Date().toISOString().split('T')[0];
+    }
+    function ctItemSearch() {
+        const box = document.getElementById('ct-item-input'), list = document.getElementById('ct-item-list');
+        if (!box || !list) return;
+        const tokens = normalizeAr(box.value).split(' ').filter(Boolean);
+        const rows = stockItems().filter(s => tokens.every(t => normalizeAr([s.material, s.shape, s.dims].join(' ')).includes(t)))
+            .sort((x, y) => x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 40);
+        list.innerHTML = rows.length ? rows.map(s => `<div class="ci" onmousedown="ctPickKey(decodeURIComponent('${encodeURIComponent(s.key)}'))"><span>${escapeHtml(s.shape)} ${escapeHtml(s.material)} — ${escapeHtml(s.dims)}</span><small>${s.counted ? 'مجرود' : 'لم يُجرد'}</small></div>`).join('')
+            : '<div class="ci"><small>لا يوجد صنف معروف مطابق — اختر الشكل والخامة والأبعاد يدوياً أدناه</small></div>';
+        list.style.display = 'block';
+    }
+    function ctItemHide() { const l = document.getElementById('ct-item-list'); if (l) l.style.display = 'none'; }
+    function ctBuildDims(list) {
+        const sh = document.getElementById('ct-shape').value, names = shapes[sh] || [];
+        document.getElementById('ct-dims').innerHTML = names.map(n => {
+            const d = (list || []).find(x => x.name === n) || { value: '', unit: 'mm' };
+            return `<div style="display:flex;gap:6px;align-items:center;margin:4px 0;"><span style="min-width:60px;font-weight:700;">${escapeHtml(n)}</span><input type="number" class="ct-dim-val" data-name="${escapeHtml(n)}" step="any" min="0" inputmode="decimal" value="${escapeHtml(String(d.value))}" oninput="ctInfo()" style="flex:1;"><select class="ct-dim-unit" onchange="ctInfo()" style="width:auto;">${ALLOWED_UNITS.map(u => `<option value="${u}" ${u === d.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></div>`;
+        }).join('');
+        ctInfo();
+    }
+    function ctShapeChanged() { ctBuildDims([]); }
+    function ctPickKey(key) {
+        if (!canCount()) return;
+        const s = stockItems().find(x => x.key === key); if (!s) return;
+        ctPrepare();
+        document.getElementById('ct-item-input').value = `${s.shape} ${s.material} — ${s.dims}`;
+        ctItemHide();
+        document.getElementById('ct-shape').value = s.shape;
+        document.getElementById('ct-material').value = s.material;
+        document.getElementById('ct-op').value = s.counted && canAdjust() ? 'adjust' : 'count';
+        ctBuildDims(stSampleList(s.sample));
+        const f = document.getElementById('count-form'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function ctRead() {
+        const shape = document.getElementById('ct-shape').value, material = document.getElementById('ct-material').value;
+        const vals = document.querySelectorAll('.ct-dim-val'), units = document.querySelectorAll('.ct-dim-unit');
+        const list = [];
+        for (let i = 0; i < vals.length; i++) list.push({ name: vals[i].getAttribute('data-name'), value: parseFloat(vals[i].value) || 0, unit: units[i].value });
+        const ok = !!shape && !!material && list.length > 0 && list.every(d => d.value > 0);
+        const pseudo = { shape, material, dimensionsList: list };
+        const key = ok ? stKeyOf(pseudo) : '';
+        const item = key ? stockItems().find(s => s.key === key) || null : null;
+        return { shape, material, list, ok, key, item, unit: shape ? shapeUnit(shape) : 'pc' };
+    }
+    function ctInfo() {
+        const box = document.getElementById('ct-info'); if (!box) return;
+        const r = ctRead();
+        const uL = r.shape ? unitLabel(r.unit) : '';
+        document.getElementById('ct-unit').innerText = uL;
+        const op = document.getElementById('ct-op').value;
+        const q = document.getElementById('ct-qty').value;
+        let t = '';
+        if (!r.ok) t = 'اختر الشكل والخامة وأدخل كل الأبعاد.';
+        else if (r.item && r.item.counted) {
+            t = `هذا الصنف مجرود — الرصيد الدفتري الآن ${stFmt(r.item.remQty)} ${uL}`;
+            if (op === 'adjust' && q !== '') { const d = Number(q) - r.item.remQty; t += ` — فرق التسوية ${d > 0 ? '+' : ''}${stFmt(d)}`; }
+            if (op === 'count') t += ' — استخدم «تسوية» (للأدمن) لتعديل العدد.';
+        } else t = 'صنف غير مجرود بعد — العدد الذي تدخله يصبح رصيده الافتتاحي (أول اليوم).';
+        box.innerText = t;
+    }
+    function ctReset() {
+        ['ct-item-input', 'ct-qty', 'ct-note'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
+        document.getElementById('ct-shape').value = ''; document.getElementById('ct-material').value = '';
+        document.getElementById('ct-dims').innerHTML = ''; document.getElementById('ct-err').innerText = '';
+        document.getElementById('ct-date').value = new Date().toISOString().split('T')[0];
+        ctInfo();
+    }
+    async function saveCount() {
+        const err = document.getElementById('ct-err');
+        if (!canCount()) { err.innerText = 'ليس لديك صلاحية تسجيل الجرد (الأدمن يتحكم في ذلك).'; return; }
+        const op = document.getElementById('ct-op').value === 'adjust' ? 'adjust' : 'count';
+        if (op === 'adjust' && !canAdjust()) { err.innerText = 'التسوية للأدمن فقط.'; return; }
+        const r = ctRead();
+        if (!r.ok) { err.innerText = 'اختر الشكل والخامة وأدخل كل الأبعاد (أكبر من صفر).'; return; }
+        const date = document.getElementById('ct-date').value;
+        if (!date) { err.innerText = 'تاريخ الجرد مطلوب.'; return; }
+        const qs = document.getElementById('ct-qty').value;
+        const qty = Number(qs);
+        if (qs === '' || !isFinite(qty) || qty < 0) { err.innerText = 'أدخل العدد في اليد (صفر أو أكبر).'; return; }
+        const counted = !!(r.item && r.item.counted);
+        if (op === 'count' && counted) { err.innerText = 'هذا الصنف مجرود بالفعل. تعديل العدد يتم بـ «تسوية» من الأدمن.'; return; }
+        err.innerText = '';
+        const id = newId();
+        const dims = stDimsText(r.list);
+        const rec = sanitizeCount({ id, kind: op, date, material: r.material, shape: r.shape, dims, key: r.key, unit: r.unit, qty, dimsList: r.list,
+            book: counted ? r.item.remQty : undefined, note: document.getElementById('ct-note').value.trim(), by: session.email || '', at: new Date().toISOString() });
+        if (!rec) { err.innerText = 'بيانات غير صالحة.'; return; }
+        stCounts['cnt_' + id] = rec;
+        queueOp(`counts/cnt_${id}`, rec);
+        queueLog(op === 'adjust' ? 'stock_adjust' : 'stock_count', `${op === 'adjust' ? 'تسوية' : 'جرد'}: ${r.shape} ${r.material} | ${dims} | ${stFmt(qty)} ${unitLabel(r.unit)} | ${date}` + (counted ? ` | الدفتري ${stFmt(r.item.remQty)}` : ''));
+        ctReset();
+        renderStock();
+        await saveAndSyncAll(false);
+    }
+    async function deleteCount(id) {
+        if (!isAdminUser()) return;
+        const k = 'cnt_' + id, c = stCounts[k]; if (!c) return;
+        if (!confirm(`حذف ${c.kind === 'adjust' ? 'التسوية' : 'الجرد'}؟\n${c.shape} ${c.material} | ${c.dims}\n${c.date} — العدد ${c.qty}\nسيتغير المتبقي بناءً على ذلك.`)) return;
+        delete stCounts[k];
+        queueOp(`counts/${k}`, null);
+        queueLog('stock_count_delete', `حذف ${c.kind === 'adjust' ? 'تسوية' : 'جرد'}: ${c.shape} ${c.material} | ${c.dims} | ${c.date} | ${c.qty}`);
+        const was = mvKey;
+        renderStock();
+        if (was) openMoves(was);
+        await saveAndSyncAll(false);
+    }
+    async function setStockPerm(who, on) {
+        if (!isAdminUser()) { renderStock(); return; }
+        stockPerm[who] = !!on;
+        queueOp(`stockPerm/${who}`, !!on);
+        queueLog('stock_perm', `${on ? 'السماح' : 'منع'} ${who === 'info' ? 'info@superpackegypt.com' : 'Lasercutting@superpackegypt.com'} من تسجيل الجرد`);
         renderStock();
         await saveAndSyncAll(false);
     }
@@ -5565,7 +5825,7 @@
     // ===== حذف كل البيانات (للأدمن فقط، بتأكيد كلمة المرور) =====
     function openWipeModal() {
         if (!isAdminUser()) { alert('هذا الإجراء متاح لحساب الأدمن فقط.'); return; }
-        document.getElementById('wipe-counts').innerText = `النواقص: ${records.shortages.length} — المشتريات والمرتجعات: ${records.purchases.length} — بيانات الحسابات والفواتير: ${Object.keys(accounts).length + Object.keys(invoices).length} — تسجيلات الصرف: ${Object.keys(issues).length}`;
+        document.getElementById('wipe-counts').innerText = `النواقص: ${records.shortages.length} — المشتريات والمرتجعات: ${records.purchases.length} — بيانات الحسابات والفواتير: ${Object.keys(accounts).length + Object.keys(invoices).length} — تسجيلات الصرف: ${Object.keys(issues).length} — الجرد والتسويات: ${Object.keys(stCounts).length}`;
         document.getElementById('wipe-pw').value = '';
         document.getElementById('wipe-err').innerText = '';
         const go = document.getElementById('wipe-go'); if (go) go.disabled = false;
@@ -5592,6 +5852,8 @@
         accKeys.forEach(k => queueOp(`accounts/${k}`, null));
         Object.keys(issues).forEach(k => queueOp(`issues/${k}`, null));
         issues = {};
+        Object.keys(stCounts).forEach(k => queueOp(`counts/${k}`, null));
+        stCounts = {};
         records.shortages = []; records.purchases = []; accounts = {}; invoices = {};
         queueLog('wipe_all', `حذف كل البيانات: ${nS} نقص، ${nP} مشتريات/مرتجعات، ${accKeys.length} سجل حسابات (الأشكال والخامات والإعدادات لم تُحذف)`);
         closeWipeModal();
