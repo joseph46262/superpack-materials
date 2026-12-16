@@ -730,9 +730,6 @@
             </div>
             <div id="count-form" class="acc-formbox" style="display:none;">
                 <h4 style="margin:0 0 8px;color:var(--primary);">📋 جرد (العدد في اليد) / ⚖️ تسوية</h4>
-                <div class="form-group combo"><label>اختر صنفاً معروفاً (اختياري) أو أدخل الشكل والخامة والأبعاد بالأسفل:</label>
-                    <input type="text" id="ct-item-input" autocomplete="off" placeholder="🔍 ابحث عن صنف..." oninput="ctItemSearch()" onfocus="ctItemSearch()" onblur="setTimeout(ctItemHide,180)">
-                    <div id="ct-item-list" class="combo-list"></div></div>
                 <div class="form-grid">
                     <div class="form-group"><label>العملية:</label><select id="ct-op" onchange="ctInfo()"></select></div>
                     <div class="form-group"><label>الشكل:</label><select id="ct-shape" onchange="ctShapeChanged()"></select></div>
@@ -752,7 +749,14 @@
                 <label class="keep-box"><input type="checkbox" id="keep-count" onchange="setKeepPref('keep-count', this.checked)"> 📌 إبقاء الحقول بعد الحفظ <small>(يُمسح العدد والملاحظات فقط)</small></label>
             </div>
             <div class="list-head"><h2>📦 الجرد والمخزون المتبقي</h2></div>
-            <div class="search-row"><input type="text" id="st-search" placeholder="ابحث: لوح استالس 304 سمك 1.5 مم / 3م*1.5م ..." oninput="renderStock()"></div>
+            <div class="acc-formbox" style="padding:8px;margin:6px 0;">
+                <div class="form-grid">
+                    <div class="form-group"><label>الشكل:</label><select id="sf-shape" onchange="sfShapeChanged('sf')"></select></div>
+                    <div class="form-group"><label>الخامة:</label><select id="sf-mat" onchange="sfChanged('sf')"></select></div>
+                </div>
+                <div id="sf-dims"></div>
+                <div class="btn-row"><button type="button" class="btn btn-ghost" onclick="sfClear('sf')">🧹 مسح الفلتر</button></div>
+            </div>
             <div class="chips no-print" style="margin:6px 0;">
                 <button type="button" class="chip" id="st-f-avail" onclick="stSetFilter('avail')">المجرود والمتوفر</button>
                 <button type="button" class="chip" id="st-f-counted" onclick="stSetFilter('counted')">كل المجرود (بما فيه المنتهي)</button>
@@ -765,10 +769,17 @@
             <div class="list-head"><h2>📤 صرف خامات</h2></div>
             <div id="stock-form" class="acc-formbox" style="display:none;">
                 <h4 style="margin:0 0 8px;color:var(--primary);">📤 تسجيل صرف</h4>
-                <div class="form-group combo"><label>الصنف المصروف (اكتب حروفاً من الخامة أو الشكل أو المقاس):</label>
-                    <input type="text" id="st-item-input" autocomplete="off" placeholder="🔍 ابحث عن الصنف..." oninput="stItemSearch()" onfocus="stItemSearch()" onblur="setTimeout(stItemHide,180)">
-                    <input type="hidden" id="st-item-key">
-                    <div id="st-item-list" class="combo-list"></div></div>
+                <div class="acc-formbox" style="padding:8px;margin:6px 0;">
+                <div class="form-grid">
+                    <div class="form-group"><label>الشكل:</label><select id="sg-shape" onchange="sfShapeChanged('sg')"></select></div>
+                    <div class="form-group"><label>الخامة:</label><select id="sg-mat" onchange="sfChanged('sg')"></select></div>
+                </div>
+                <div id="sg-dims"></div>
+                <div class="btn-row"><button type="button" class="btn btn-ghost" onclick="sfClear('sg')">🧹 مسح الفلتر</button></div>
+            </div>
+                <div class="form-group"><label>الصنف المصروف (نتائج الفلتر — اختر منها):</label>
+                    <select id="st-item-sel" onchange="if(this.value) stPickKey(this.value, true)"></select>
+                    <input type="hidden" id="st-item-key"></div>
                 <div class="recv-sub" id="st-sub">اختر الصنف المراد صرفه.</div>
                 <div class="form-grid">
                     <div class="form-group"><label>تاريخ الصرف (مطلوب):</label><input type="date" id="st-date"></div>
@@ -4307,6 +4318,59 @@
             return false;
         });
     }
+    // ---------- فلتر بالحقول والقوائم الثابتة (الشكل / الخامة / الأبعاد بالرقم والوحدة) ----------
+    const sfEl = id => document.getElementById(id);
+    function sfPrepare(p) {
+        const sh = sfEl(p + '-shape'), ma = sfEl(p + '-mat');
+        if (!sh || !ma) return;
+        const sn = Object.keys(shapes), mn = Object.keys(materials);
+        if (sh.getAttribute('data-n') !== sn.join('|')) { const v = sh.value; sh.innerHTML = '<option value="">كل الأشكال</option>' + sn.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''); sh.value = v; sh.setAttribute('data-n', sn.join('|')); }
+        if (ma.getAttribute('data-n') !== mn.join('|')) { const v = ma.value; ma.innerHTML = '<option value="">كل الخامات</option>' + mn.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''); ma.value = v; ma.setAttribute('data-n', mn.join('|')); }
+    }
+    function sfBuildDims(p, list) {
+        const sh = sfEl(p + '-shape').value, names = shapes[sh] || [];
+        sfEl(p + '-dims').innerHTML = names.map((n, i) => {
+            const d = (list || []).find(x => x.name === n) || { value: '', unit: 'mm' };
+            return `<div style="display:flex;gap:6px;align-items:center;margin:4px 0;"><span style="min-width:60px;font-weight:700;">${escapeHtml(n)}</span><input type="number" id="${p}-dv-${i}" step="any" min="0" inputmode="decimal" placeholder="اتركه فارغاً لعدم التقييد" value="${escapeHtml(String(d.value))}" oninput="sfChanged('${p}')" style="flex:1;"><select id="${p}-du-${i}" onchange="sfChanged('${p}')" style="width:auto;">${ALLOWED_UNITS.map(u => `<option value="${u}" ${u === d.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></div>`;
+        }).join('');
+    }
+    function sfShapeChanged(p) { sfBuildDims(p, []); sfChanged(p); }
+    function sfChanged(p, noAuto) { if (p === 'sf') renderStock(); else sgRender(!noAuto); }
+    function sfClear(p) {
+        const sh = sfEl(p + '-shape'), ma = sfEl(p + '-mat'); if (!sh || !ma) return;
+        sh.value = ''; ma.value = ''; sfEl(p + '-dims').innerHTML = '';
+        sfChanged(p, true);
+    }
+    function sfSet(p, s) {
+        sfPrepare(p);
+        sfEl(p + '-shape').value = s.shape; sfEl(p + '-mat').value = s.material;
+        sfBuildDims(p, stSampleList(s.sample));
+    }
+    function sfRead(p) {
+        const sh = sfEl(p + '-shape'), ma = sfEl(p + '-mat');
+        const shape = sh ? sh.value : '', mat = ma ? ma.value : '', names = shapes[shape] || [], dims = [];
+        if (shape) names.forEach((n, i) => {
+            const v = parseFloat((sfEl(`${p}-dv-${i}`) || {}).value);
+            if (v > 0) dims.push({ name: n, mm: toCm(v, (sfEl(`${p}-du-${i}`) || {}).value || 'mm') * 10 });
+        });
+        return { shape, mat, dims };
+    }
+    function sfMatch(s, f) {
+        if (f.shape && s.shape !== f.shape) return false;
+        if (f.mat && s.material !== f.mat) return false;
+        if (!f.dims.length) return true;
+        const dl = stSampleList(s.sample);
+        return f.dims.every(d => { const x = dl.find(y => y.name === d.name); return x && Math.abs(toCm(parseFloat(x.value) || 0, x.unit) * 10 - d.mm) <= 0.011 + d.mm * 1e-6; });
+    }
+    function sgRender(auto) {
+        const sel = sfEl('st-item-sel'); if (!sel) return;
+        sfPrepare('sg');
+        const f = sfRead('sg'), curKey = (sfEl('st-item-key') || {}).value || '';
+        const rows = stockItems().filter(s => sfMatch(s, f)).sort((x, y) => (y.counted - x.counted) || x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 200);
+        sel.innerHTML = `<option value="">${rows.length ? '— اختر الصنف (' + rows.length + ' نتيجة) —' : 'لا توجد أصناف مطابقة'}</option>` + rows.map(s => `<option value="${escapeHtml(s.key)}">${escapeHtml(s.shape + ' ' + s.material + ' — ' + s.dims + ' — ' + (s.counted ? 'متبقي ' + stFmt(s.remQty) + ' ' + unitLabel(s.unit) : 'لم يُجرد'))}</option>`).join('');
+        if (curKey && rows.some(s => s.key === curKey)) sel.value = curKey;
+        else if (auto && rows.length === 1 && rows[0].key !== curKey && canIssue()) { sel.value = rows[0].key; stPickKey(rows[0].key, true); }
+    }
     function stFmt(n) { return String(Math.round((Number(n) || 0) * 100) / 100); }
     let stFilter = 'avail';
     function stSetFilter(f) { stFilter = f; renderStock(); }
@@ -4326,8 +4390,10 @@
         ['avail', 'counted', 'uncounted'].forEach(f => { const b = document.getElementById('st-f-' + f); if (b) b.classList.toggle('active', stFilter === f); });
         const money = canReadAccounts();
         const items = stockItems();
-        const sq = (document.getElementById('st-search') || {}).value || '';
-        let rows = items.filter(s => stMatch(s, sq));
+        sfPrepare('sf');
+        const sfF = sfRead('sf');
+        let rows = items.filter(s => sfMatch(s, sfF));
+        sgRender(false);
         if (stFilter === 'avail') rows = rows.filter(s => s.counted && (s.remQty > 0.0005 || s.remKg > 0.005));
         else if (stFilter === 'counted') rows = rows.filter(s => s.counted);
         else rows = rows.filter(s => !s.counted);
@@ -4338,7 +4404,7 @@
             const uL = unitLabel(s.unit);
             const color = FAMILY_META[materialFamily(s.material)].color;
             const head = `<div class="rec-top"><div class="rec-title"><span class="rec-shape">${escapeHtml(s.shape)}</span><span class="rec-mat">${escapeHtml(s.material)}</span></div></div>
-                <div class="spec"><div class="cell"><span class="lbl">المقاس</span><span class="val">${escapeHtml(s.dims)}</span></div></div>`;
+                <div class="spec"><div class="cell"><span class="lbl" style="margin-inline-end:8px;">المقاس</span><span class="val">${escapeHtml(s.dims)}</span></div></div>`;
             const btns = `<div class="rec-actions"><button type="button" class="btn btn-ghost" onclick="openMoves(${keyJs(s)})">📜 حركة الصنف</button>`
                 + (canIssue() ? `<button type="button" class="btn btn-primary" onclick="goIssue(${keyJs(s)})">📤 صرف</button>` : '')
                 + (canCount() ? `<button type="button" class="btn btn-secondary" onclick="ctPickKey(${keyJs(s)})">${s.counted ? '⚖️ تسوية' : '📋 جرد'}</button>` : '') + `</div>`;
@@ -4367,7 +4433,7 @@
             const cost = money && byKeyPrice[i.key] > 0 ? `<span>التكلفة التقريبية <b>${fmtMoney(i.weight * byKeyPrice[i.key])} جنيه</b></span>` : '';
             return `<article class="rec" style="--fam:#455a64">
                 <div class="rec-top"><div class="rec-title"><span class="rec-shape">${escapeHtml(i.shape)}</span><span class="rec-mat">${escapeHtml(i.material)}</span></div><span class="rec-qty">${escapeHtml(qtyT)}</span></div>
-                <div class="spec"><div class="cell"><span class="lbl">المقاس</span><span class="val">${escapeHtml(i.dims)}</span></div></div>
+                <div class="spec"><div class="cell"><span class="lbl" style="margin-inline-end:8px;">المقاس</span><span class="val">${escapeHtml(i.dims)}</span></div></div>
                 ${part}
                 <div class="rec-meta"><span>التاريخ <b>${escapeHtml(i.date)}</b></span><span>المستلم <b>${escapeHtml(i.recipient)}</b></span>${i.machine ? `<span>الماكينة <b>${escapeHtml(i.machine)}</b></span>` : ''}<span>الوزن <b>${stFmt(i.weight)} كجم</b></span>${cost}</div>
                 ${i.note ? `<div class="rec-meta"><span>ملاحظات <b>${escapeHtml(i.note)}</b></span></div>` : ''}
@@ -4419,12 +4485,13 @@
     function goIssue(key) { switchTab('issue'); stPickKey(key); }
     function stItemHide() { const l = document.getElementById('st-item-list'); if (l) l.style.display = 'none'; }
     function stCurItem() { const k = document.getElementById('st-item-key').value; return k ? stockItems().find(s => s.key === k) || null : null; }
-    function stPickKey(key) {
+    function stPickKey(key, fromSel) {
         if (!canIssue()) return;
         const s = stockItems().find(x => x.key === key); if (!s) return;
         document.getElementById('st-item-key').value = key;
-        document.getElementById('st-item-input').value = `${s.shape} ${s.material} — ${s.dims}`;
-        stItemHide();
+        const selEl = document.getElementById('st-item-sel');
+        if (selEl && selEl.value !== key && !fromSel) { sfSet('sg', s); sgRender(false); }
+        if (selEl) selEl.value = key;
         const isPc = s.unit !== 'm';
         document.getElementById('st-mode-wrap').style.display = isPc ? '' : 'none';
         document.getElementById('st-mode').value = 'full';
@@ -4473,7 +4540,9 @@
         box.innerText = w.kg > 0 ? `الوزن: ${stFmt(w.kg)} كجم${cost}` : 'الوزن: —';
     }
     function stReset() {
+        sfClear('sg');
         ['st-item-key', 'st-item-input', 'st-recipient', 'st-machine', 'st-qty', 'st-note'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
+        const _sl = document.getElementById('st-item-sel'); if (_sl) _sl.value = '';
         document.getElementById('st-part-dims').innerHTML = '';
         document.getElementById('st-part-wrap').style.display = 'none';
         document.getElementById('st-mode-wrap').style.display = 'none';
@@ -4563,7 +4632,6 @@
         if (!canCount()) return;
         const s = stockItems().find(x => x.key === key); if (!s) return;
         ctPrepare();
-        document.getElementById('ct-item-input').value = `${s.shape} ${s.material} — ${s.dims}`;
         ctItemHide();
         document.getElementById('ct-shape').value = s.shape;
         document.getElementById('ct-material').value = s.material;
