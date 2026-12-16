@@ -459,6 +459,8 @@
         .grp-body { padding-top:8px; }
         .badge-rej { background:#fde8e6; color:#a32a1f; border:1px solid #f3b7b1; border-radius:4px; padding:1px 8px; font-size:.78rem; font-weight:700; }
         .badge-ok { background:#e3f4ea; color:#176a3a; border:1px solid #a9dcbc; border-radius:4px; padding:1px 8px; font-size:.78rem; font-weight:700; }
+        .keep-box { display:flex; align-items:center; gap:6px; margin-top:8px; font-weight:700; cursor:pointer; }
+        .keep-box small { font-weight:400; color:#6b7a89; }
         .recv-overlay { position:fixed; inset:0; background:rgba(15,23,32,.55); z-index:300; display:none; align-items:center; justify-content:center; padding:14px; }
         .recv-box { background:#fff; border-radius:10px; width:100%; max-width:440px; max-height:92vh; overflow:auto; padding:18px; }
         .recv-box h3 { margin:0 0 4px; color:var(--primary); }
@@ -685,6 +687,7 @@
                 <button class="btn btn-primary" onclick="addRecord()">أضف إلى النواقص</button>
                 <button class="btn btn-secondary" type="button" onclick="clearShortageForm()">🧹 مسح الحقول</button>
             </div>
+            <label class="keep-box"><input type="checkbox" id="keep-short" onchange="setKeepPref('keep-short', this.checked)"> 📌 إبقاء الحقول بعد الحفظ <small>(يُمسح العدد والملاحظات فقط)</small></label>
         </div>
 
         <div id="records-section" class="card">
@@ -745,6 +748,7 @@
                     <button class="btn btn-primary" onclick="saveCount()">💾 حفظ</button>
                     <button class="btn btn-secondary" onclick="ctReset()">مسح الحقول</button>
                 </div>
+                <label class="keep-box"><input type="checkbox" id="keep-count" onchange="setKeepPref('keep-count', this.checked)"> 📌 إبقاء الحقول بعد الحفظ <small>(يُمسح العدد والملاحظات فقط)</small></label>
             </div>
             <div id="stock-form" class="acc-formbox" style="display:none;">
                 <h4 style="margin:0 0 8px;color:var(--primary);">📤 تسجيل صرف</h4>
@@ -770,6 +774,7 @@
                     <button class="btn btn-primary" onclick="saveIssue()">💾 حفظ الصرف</button>
                     <button class="btn btn-secondary" onclick="stReset()">مسح الحقول</button>
                 </div>
+                <label class="keep-box"><input type="checkbox" id="keep-issue" onchange="setKeepPref('keep-issue', this.checked)"> 📌 إبقاء الحقول بعد الحفظ <small>(يُمسح العدد والملاحظات فقط)</small></label>
             </div>
             <div class="list-head"><h2>📦 المخزون المتبقي</h2></div>
             <div class="search-row"><input type="text" id="st-search" placeholder="ابحث بالخامة أو الشكل أو المقاس..." oninput="renderStock()"></div>
@@ -2798,6 +2803,10 @@
         await saveAndSyncAll(false);
     }
 
+    // ---- «إبقاء الحقول بعد الحفظ» (مفضّلة لكل نموذج على هذا الجهاز) ----
+    function keepPref(id) { try { return localStorage.getItem('sp_keep_' + id) === '1'; } catch (e) { return false; } }
+    function setKeepPref(id, on) { try { localStorage.setItem('sp_keep_' + id, on ? '1' : '0'); } catch (e) { } }
+    function initKeepBoxes() { ['keep-short', 'keep-count', 'keep-issue'].forEach(id => { const e = document.getElementById(id); if (e) e.checked = keepPref(id); }); }
     function clearShortageForm() {
         document.querySelectorAll('.dim-val').forEach(i => { i.value = ''; });
         const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
@@ -2861,6 +2870,13 @@
         renderRecords();
         await saveAndSyncAll(false);
         
+        if (keepPref('keep-short')) {
+            // يبقى الشكل والخامة والأبعاد والوحدات والتاريخ — يُمسح العدد والملاحظات فقط
+            const q = document.getElementById('item-qty'); if (q) { q.value = ''; q.focus && q.focus(); }
+            if (noteEl) noteEl.value = '';
+            updateLiveWeight();
+            return;
+        }
         document.querySelectorAll('.dim-val').forEach(input => input.value = '');
         if (noteEl) noteEl.value = '';
         const stdEl = document.getElementById('std-input'); if (stdEl) stdEl.value = '';
@@ -4229,6 +4245,7 @@
     function stSetFilter(f) { stFilter = f; renderStock(); }
     function stSearchTokens(id) { const e = document.getElementById(id); return normalizeAr(e ? e.value : '').split(' ').filter(Boolean); }
     function renderStock() {
+        initKeepBoxes();
         const form = document.getElementById('stock-form');
         if (form) form.style.display = canIssue() ? '' : 'none';
         const cform = document.getElementById('count-form');
@@ -4423,9 +4440,17 @@
         issues['iss_' + id] = rec2;
         queueOp(`issues/iss_${id}`, rec2);
         queueLog('issue_add', `صرف: ${s.shape} ${s.material} | ${s.dims} | ${stFmt(w.q)} ${w.mode === 'part' ? 'قطعة (جزء)' : unitLabel(s.unit)} | المستلم ${rec}`);
-        stReset();
-        renderStock();
+        if (keepPref('keep-issue')) {
+            // يبقى الصنف ونوع العملية والأبعاد والمستلم والماكينة والتاريخ — يُمسح العدد والملاحظات فقط
+            document.getElementById('st-qty').value = ''; document.getElementById('st-note').value = '';
+            stRefreshSub(); stCalc(); renderStock();
+            const q = document.getElementById('st-qty'); if (q && q.focus) q.focus();
+        } else { stReset(); renderStock(); }
         await saveAndSyncAll(false);
+    }
+    function stRefreshSub() {
+        const s = stCurItem(); if (!s) return;
+        document.getElementById('st-sub').innerText = s.counted ? `المتبقي الآن: ${stFmt(s.remQty)} ${unitLabel(s.unit)} (${stFmt(s.remKg)} كجم)` : 'هذا الصنف لم يُجرد بعد — سيُسجَّل الصرف دون حساب المتبقي.';
     }
     async function deleteIssue(id) {
         if (!canIssue()) return;
@@ -4537,8 +4562,11 @@
         stCounts['cnt_' + id] = rec;
         queueOp(`counts/cnt_${id}`, rec);
         queueLog(op === 'adjust' ? 'stock_adjust' : 'stock_count', `${op === 'adjust' ? 'تسوية' : 'جرد'}: ${r.shape} ${r.material} | ${dims} | ${stFmt(qty)} ${unitLabel(r.unit)} | ${date}` + (counted ? ` | الدفتري ${stFmt(r.item.remQty)}` : ''));
-        ctReset();
-        renderStock();
+        if (keepPref('keep-count')) {
+            document.getElementById('ct-qty').value = ''; document.getElementById('ct-note').value = '';
+            ctInfo(); renderStock();
+            const q = document.getElementById('ct-qty'); if (q && q.focus) q.focus();
+        } else { ctReset(); renderStock(); }
         await saveAndSyncAll(false);
     }
     async function deleteCount(id) {
@@ -4866,6 +4894,7 @@
     }
 
     function renderRecords() {
+        initKeepBoxes();
         const tab = currentTab;
         const listContainer = document.getElementById('records-list');
         const st = searchState[tab];
