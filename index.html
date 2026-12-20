@@ -4465,31 +4465,46 @@
     // ---------- حركة الصنف ----------
     let mvKey = '';
     function openMoves(key) {
-        const s = stockItems().find(x => x.key === key); if (!s) return;
+        const s = stockItems().find(x => x.key === key);
+        if (!s) { closeMoves(); return; }
         mvKey = key;
         const uL = unitLabel(s.unit);
         document.getElementById('mv-title').innerText = `📜 حركة الصنف: ${s.shape} ${s.material}`;
-        document.getElementById('mv-sub').innerText = `${s.dims} — الوحدة: ${uL}. مرتبة من الأقدم إلى الأحدث، والمتبقي بعد كل عملية.`;
+        document.getElementById('mv-sub').innerText = `${s.dims} — الوحدة: ${uL}. مرتبة من الأقدم إلى الأحدث، وأول سطر هو الجرد، والمتبقي بعد كل عملية.`;
         const cell = 'padding:5px 6px;border-bottom:1px solid #e2e8ee;';
         const typeName = { recv: 'استلام', issue: 'صرف', count: 'جرد', adjust: 'تسوية' };
-        const rowsHtml = s.events.map(e => {
-            let det = e.text, inn = '', out = '';
+        const admin = isAdminUser();
+        const rowHtml = (e, faded) => {
+            let det = e.text, inn = '', out = '', del = '';
             if (e.type === 'recv') inn = stFmt(e.qty);
-            else if (e.type === 'issue') out = stFmt(e.qty);
-            else {
+            else if (e.type === 'issue') {
+                out = stFmt(e.qty);
+                if (admin) del = ` <button type="button" class="btn btn-danger" style="padding:1px 8px;" onclick="deleteMoveIssue('${e.id}')">إلغاء</button>`;
+            } else {
                 const who = displayName(e.ref.by || '');
                 if (e.type === 'count') det = `العدد في اليد ${stFmt(e.qty)}`;
                 else det = `الدفتري ${e.book === null ? '—' : stFmt(e.book)} ← الفعلي ${stFmt(e.qty)} (فرق ${e.diff === null ? '—' : (e.diff > 0 ? '+' : '') + stFmt(e.diff)})`;
                 det += ` — ${who}` + (e.ref.note ? ` — ${e.ref.note}` : '');
+                if (admin) del = ` <button type="button" class="btn btn-danger" style="padding:1px 8px;" onclick="deleteCount('${e.id}')">إلغاء</button>`;
             }
-            const pre = e.bal === null;
-            const del = (e.type === 'count' || e.type === 'adjust') && isAdminUser() ? ` <button type="button" class="btn btn-danger" style="padding:1px 8px;" onclick="deleteCount('${e.id}')">حذف</button>` : '';
             const bg = e.type === 'count' || e.type === 'adjust' ? 'background:#fff7e0;' : '';
-            return `<tr style="${bg}${pre ? 'opacity:.55;' : ''}"><td style="${cell}white-space:nowrap;">${escapeHtml(e.date)}</td><td style="${cell}"><b>${typeName[e.type]}</b></td><td style="${cell}">${escapeHtml(det)}${del}</td><td style="${cell}color:#1d7a46;">${inn}</td><td style="${cell}color:#b3362a;">${out}</td><td style="${cell}font-weight:800;">${pre ? '—' : stFmt(e.bal)}</td></tr>`;
-        }).join('');
-        const preNote = s.events.some(e => e.bal === null) ? '<div class="recv-sub">الأسطر الباهتة قبل أول جرد، ولا تدخل في حساب المتبقي.</div>' : '';
-        document.getElementById('mv-body').innerHTML = `${preNote}<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:.85rem;"><thead><tr style="background:#eef2f6;"><th style="${cell}">التاريخ</th><th style="${cell}">العملية</th><th style="${cell}">التفاصيل</th><th style="${cell}">وارد</th><th style="${cell}">صادر</th><th style="${cell}">المتبقي</th></tr></thead><tbody>${rowsHtml || `<tr><td colspan="6" style="${cell}">لا توجد حركات.</td></tr>`}</tbody></table></div>`;
+            return `<tr style="${bg}${faded ? 'opacity:.6;' : ''}"><td style="${cell}white-space:nowrap;">${escapeHtml(e.date)}</td><td style="${cell}"><b>${typeName[e.type]}</b></td><td style="${cell}">${escapeHtml(det)}${del}</td><td style="${cell}color:#1d7a46;">${inn}</td><td style="${cell}color:#b3362a;">${out}</td><td style="${cell}font-weight:800;">${e.bal === null ? '—' : stFmt(e.bal)}</td></tr>`;
+        };
+        const thead = `<thead><tr style="background:#eef2f6;"><th style="${cell}">التاريخ</th><th style="${cell}">العملية</th><th style="${cell}">التفاصيل</th><th style="${cell}">وارد</th><th style="${cell}">صادر</th><th style="${cell}">المتبقي</th></tr></thead>`;
+        const main = s.events.filter(e => e.bal !== null), pre = s.events.filter(e => e.bal === null);
+        let html = '';
+        if (main.length) html += `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:.85rem;">${thead}<tbody>${main.map(e => rowHtml(e, false)).join('')}</tbody></table></div>`;
+        else html += '<div class="recv-sub"><b>لم يُجرد هذا الصنف بعد</b> — لا يوجد متبقٍ محسوب.</div>';
+        if (pre.length) html += `<div class="recv-sub" style="margin-top:12px;"><b>${main.length ? 'حركات قبل أول جرد' : 'الحركات المسجلة'}</b> — لا تدخل في حساب المتبقي${main.length ? '' : ' إلى أن يُجرد الصنف'}:</div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:.85rem;">${thead}<tbody>${pre.map(e => rowHtml(e, true)).join('')}</tbody></table></div>`;
+        if (!main.length && !pre.length) html = '<div class="recv-sub">لا توجد حركات.</div>';
+        document.getElementById('mv-body').innerHTML = html;
         document.getElementById('mv-modal').style.display = 'flex';
+    }
+    async function deleteMoveIssue(id) {
+        if (!isAdminUser()) return;
+        const was = mvKey;
+        await deleteIssue(id);
+        if (stockItems().some(s => s.key === was)) openMoves(was); else closeMoves();
     }
     function closeMoves() { document.getElementById('mv-modal').style.display = 'none'; mvKey = ''; }
     // ---------- اختيار الصنف للصرف ----------
