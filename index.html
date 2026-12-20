@@ -758,10 +758,10 @@
                 <div class="btn-row"><button type="button" class="btn btn-ghost" onclick="sfClear('sf')">🧹 مسح الفلتر</button></div>
             </div>
             <div class="chips no-print" style="margin:6px 0;">
-                <button type="button" class="chip" id="st-f-avail" onclick="stSetFilter('avail')">المجرود والمتوفر</button>
-                <button type="button" class="chip" id="st-f-counted" onclick="stSetFilter('counted')">كل المجرود (بما فيه المنتهي)</button>
+                <button type="button" class="chip" id="st-f-counted" onclick="stSetFilter('counted')">كل المجرود</button>
+                <button type="button" class="chip" id="st-f-avail" onclick="stSetFilter('avail')">المتوفر فقط</button>
+                <button type="button" class="chip" id="st-f-zero" onclick="stSetFilter('zero')">⚪ وصل للصفر</button>
                 <button type="button" class="chip" id="st-f-uncounted" onclick="stSetFilter('uncounted')">لم يُجرد بعد</button>
-                <button type="button" class="chip" id="st-f-review" onclick="stSetFilter('review')">⚠️ تحتاج مراجعة</button>
             </div>
             <div id="st-list"></div>
         </div>
@@ -781,6 +781,7 @@
                 <div class="form-group"><label>الصنف المصروف (نتائج الفلتر — اختر منها):</label>
                     <select id="st-item-sel" onchange="if(this.value) stPickKey(this.value, true)"></select>
                     <input type="hidden" id="st-item-key"></div>
+                <div id="sg-list"></div>
                 <div class="recv-sub" id="st-sub">اختر الصنف المراد صرفه.</div>
                 <div class="form-grid">
                     <div class="form-group"><label>تاريخ الصرف (مطلوب):</label><input type="date" id="st-date"></div>
@@ -4384,11 +4385,22 @@
         const f = sfRead('sg'), curKey = (sfEl('st-item-key') || {}).value || '';
         const rows = stockItems().filter(s => sfMatch(s, f)).sort((x, y) => (y.counted - x.counted) || x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 200);
         sel.innerHTML = `<option value="">${rows.length ? '— اختر الصنف (' + rows.length + ' نتيجة) —' : 'لا توجد أصناف مطابقة'}</option>` + rows.map(s => `<option value="${escapeHtml(s.key)}"${s.counted ? '' : ' disabled'}>${escapeHtml(s.shape + ' ' + s.material + ' — ' + s.dims + ' — ' + (s.counted ? 'متبقي ' + stFmt(s.remQty) + ' ' + unitLabel(s.unit) : 'لم يُجرد — غير متاح للصرف'))}</option>`).join('');
+        const list = sfEl('sg-list');
+        if (list) {
+            const cr = rows.filter(s => s.counted), shown = cr.slice(0, 50);
+            list.innerHTML = shown.map(s => {
+                const kj = `decodeURIComponent('${encodeURIComponent(s.key)}')`, on = s.key === curKey;
+                return `<div style="border:1px solid ${on ? '#1d5fa8' : '#e2e8ee'};${on ? 'background:#f2f7fd;' : ''}border-radius:8px;padding:8px;margin:6px 0;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <div><div><b>${escapeHtml(s.shape)} ${escapeHtml(s.material)}</b> — ${escapeHtml(s.dims)}</div>
+                    <div style="color:#8a97a5;font-size:.8rem;font-weight:400;">المتبقي: ${stFmt(s.remQty)} ${unitLabel(s.unit)} (${stFmt(s.remKg)} كجم)</div></div>
+                    <div style="display:flex;gap:6px;"><button type="button" class="btn btn-ghost" onclick="openMoves(${kj})">📜 حركة الصنف</button>${canIssue() ? `<button type="button" class="btn btn-primary" onclick="stPickKey(${kj}, true)">اختيار</button>` : ''}</div></div>`;
+            }).join('') + (cr.length > shown.length ? `<div class="recv-sub">يُعرض أول ${shown.length} من ${cr.length} — ضيّق الفلتر لرؤية الباقي.</div>` : '');
+        }
         if (curKey && rows.some(s => s.key === curKey)) sel.value = curKey;
         else if (auto && rows.length === 1 && rows[0].counted && rows[0].key !== curKey && canIssue()) { sel.value = rows[0].key; stPickKey(rows[0].key, true); }
     }
     function stFmt(n) { return String(Math.round((Number(n) || 0) * 100) / 100); }
-    let stFilter = 'avail';
+    let stFilter = 'counted';
     function stSetFilter(f) { stFilter = f; renderStock(); }
     function stSearchTokens(id) { const e = document.getElementById(id); return normalizeAr(e ? e.value : '').split(' ').filter(Boolean); }
     function renderStock() {
@@ -4403,7 +4415,7 @@
         if (pi) pi.checked = stockPerm.info === true; if (pl) pl.checked = stockPerm.laser === true;
         if (canCount()) ctPrepare();
         const dEl = document.getElementById('st-date'); if (dEl && !dEl.value) dEl.value = new Date().toISOString().split('T')[0];
-        ['avail', 'counted', 'uncounted', 'review'].forEach(f => { const b = document.getElementById('st-f-' + f); if (b) b.classList.toggle('active', stFilter === f); });
+        ['counted', 'avail', 'zero', 'uncounted'].forEach(f => { const b = document.getElementById('st-f-' + f); if (b) b.classList.toggle('active', stFilter === f); });
         const money = canReadAccounts();
         const items = stockItems();
         sfPrepare('sf');
@@ -4412,7 +4424,7 @@
         sgRender(false);
         if (stFilter === 'avail') rows = rows.filter(s => s.counted && (s.remQty > 0.0005 || s.remKg > 0.005));
         else if (stFilter === 'counted') rows = rows.filter(s => s.counted);
-        else if (stFilter === 'review') rows = rows.filter(s => s.orphan || (!s.counted && s.issues.length));
+        else if (stFilter === 'zero') rows = rows.filter(s => s.counted && s.remQty <= 0.0005);
         else rows = rows.filter(s => !s.counted);
         rows.sort((x, y) => x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar') || String(x.dims).localeCompare(String(y.dims), 'ar'));
         const list = document.getElementById('st-list');
@@ -4436,7 +4448,7 @@
             const lastTxt = `${s.last.kind === 'adjust' ? 'تسوية' : 'جرد'} ${s.last.date}: ${stFmt(s.last.qty)} ${uL}`;
             const val = money && s.pricePerKg > 0 ? `<div class="rec-meta"><span>قيمة المتبقي التقريبية <b>${fmtMoney(Math.max(0, s.remKg) * s.pricePerKg)} جنيه</b></span><span>متوسط سعر الكيلو <b>${fmtMoney(s.pricePerKg)}</b></span></div>` : '';
             return `<article class="rec purchased" style="--fam:${color}">${head}
-                ${neg ? '<div class="rec-meta"><span class="badge-rej">عجز — الصرف أكبر من الرصيد</span></div>' : ''}
+                ${neg ? '<div class="rec-meta"><span class="badge-rej">عجز — الصرف أكبر من الرصيد</span></div>' : (s.remQty <= 0.0005 ? '<div class="rec-meta"><span style="color:#8a97a5;font-weight:700;">⚪ الرصيد صفر — نفد هذا الصنف</span></div>' : '')}
                 <div class="rec-meta"><span>${escapeHtml(lastTxt)}</span><span>مستلم بعده <b>${stFmt(s.sinceRecv)}</b></span><span>مصروف بعده <b>${stFmt(s.sinceIssued)}</b></span></div>
                 <div class="rec-meta" style="font-size:1.05rem;"><span style="color:${neg ? '#b3362a' : '#1d7a46'};">المتبقي <b>${escapeHtml(remTxt)}</b></span></div>
                 ${val}${btns}</article>`;
