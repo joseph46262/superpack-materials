@@ -781,7 +781,6 @@
                 <div class="form-group"><label>الصنف المصروف (نتائج الفلتر — اختر منها):</label>
                     <select id="st-item-sel" onchange="if(this.value) stPickKey(this.value, true)"></select>
                     <input type="hidden" id="st-item-key"></div>
-                <div id="sg-list"></div>
                 <div class="recv-sub" id="st-sub">اختر الصنف المراد صرفه.</div>
                 <div class="form-grid">
                     <div class="form-group"><label>تاريخ الصرف (مطلوب):</label><input type="date" id="st-date"></div>
@@ -4385,17 +4384,6 @@
         const f = sfRead('sg'), curKey = (sfEl('st-item-key') || {}).value || '';
         const rows = stockItems().filter(s => sfMatch(s, f)).sort((x, y) => (y.counted - x.counted) || x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 200);
         sel.innerHTML = `<option value="">${rows.length ? '— اختر الصنف (' + rows.length + ' نتيجة) —' : 'لا توجد أصناف مطابقة'}</option>` + rows.map(s => `<option value="${escapeHtml(s.key)}"${s.counted ? '' : ' disabled'}>${escapeHtml(s.shape + ' ' + s.material + ' — ' + s.dims + ' — ' + (s.counted ? 'متبقي ' + stFmt(s.remQty) + ' ' + unitLabel(s.unit) : 'لم يُجرد — غير متاح للصرف'))}</option>`).join('');
-        const list = sfEl('sg-list');
-        if (list) {
-            const cr = rows.filter(s => s.counted), shown = cr.slice(0, 50);
-            list.innerHTML = shown.map(s => {
-                const kj = `decodeURIComponent('${encodeURIComponent(s.key)}')`, on = s.key === curKey;
-                return `<div style="border:1px solid ${on ? '#1d5fa8' : '#e2e8ee'};${on ? 'background:#f2f7fd;' : ''}border-radius:8px;padding:8px;margin:6px 0;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;">
-                    <div><div><b>${escapeHtml(s.shape)} ${escapeHtml(s.material)}</b> — ${escapeHtml(s.dims)}</div>
-                    <div style="color:#8a97a5;font-size:.8rem;font-weight:400;">المتبقي: ${stFmt(s.remQty)} ${unitLabel(s.unit)} (${stFmt(s.remKg)} كجم)</div></div>
-                    <div style="display:flex;gap:6px;"><button type="button" class="btn btn-ghost" onclick="openMoves(${kj})">📜 حركة الصنف</button>${canIssue() ? `<button type="button" class="btn btn-primary" onclick="stPickKey(${kj}, true)">اختيار</button>` : ''}</div></div>`;
-            }).join('') + (cr.length > shown.length ? `<div class="recv-sub">يُعرض أول ${shown.length} من ${cr.length} — ضيّق الفلتر لرؤية الباقي.</div>` : '');
-        }
         if (curKey && rows.some(s => s.key === curKey)) sel.value = curKey;
         else if (auto && rows.length === 1 && rows[0].counted && rows[0].key !== curKey && canIssue()) { sel.value = rows[0].key; stPickKey(rows[0].key, true); }
     }
@@ -4454,7 +4442,7 @@
                 ${val}${btns}</article>`;
         }).join('') : '<div class="empty">لا توجد أصناف في هذا العرض. المتبقي يظهر فقط للأصناف التي تم جردها.</div>';
         const lt = stSearchTokens('st-log-search');
-        const byKeyPrice = {}; if (money) items.forEach(s => { byKeyPrice[s.key] = s.pricePerKg; });
+        const byKeyPrice = {}, byKeyItem = {}; items.forEach(s => { byKeyItem[s.key] = s; if (money) byKeyPrice[s.key] = s.pricePerKg; });
         const ikey = i => stIssueKey(i);
         const logs = Object.values(issues).filter(i => lt.every(t => normalizeAr([i.recipient, i.machine || '', i.material, i.shape, i.dims, i.date, i.note || ''].join(' ')).includes(t)))
             .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
@@ -4470,7 +4458,11 @@
                 <div class="rec-meta"><span>التاريخ <b>${escapeHtml(i.date)}</b></span><span>المستلم <b>${escapeHtml(i.recipient)}</b></span>${i.machine ? `<span>الماكينة <b>${escapeHtml(i.machine)}</b></span>` : ''}<span>الوزن <b>${stFmt(i.weight)} كجم</b></span>${cost}</div>
                 ${i.note ? `<div class="rec-meta"><span>ملاحظات <b>${escapeHtml(i.note)}</b></span></div>` : ''}
                 <div class="rec-meta"><span>سجّله <b>${escapeHtml(displayName(i.by || ''))}</b></span></div>
-                ${canIssue() ? `<div class="rec-actions"><button type="button" class="btn btn-danger" onclick="deleteIssue('${i.id}')">حذف</button></div>` : ''}
+                <div class="rec-actions" style="align-items:center;">
+                    <button type="button" class="btn btn-ghost" onclick="openMoves(decodeURIComponent('${encodeURIComponent(ikey(i))}'))">📜 حركة الصنف</button>
+                    <span style="color:#8a97a5;font-size:.85rem;">${(() => { const it = byKeyItem[ikey(i)]; return it ? (it.counted ? 'المتبقي: ' + stFmt(it.remQty) + ' ' + unitLabel(it.unit) + ' (' + stFmt(it.remKg) + ' كجم)' : 'المتبقي: لم يُجرد بعد') : ''; })()}</span>
+                    ${canIssue() ? `<button type="button" class="btn btn-danger" onclick="deleteIssue('${i.id}')">حذف</button>` : ''}
+                </div>
             </article>`;
         }).join('') : '<div class="empty">لا يوجد صرف مسجّل بعد.</div>';
     }
