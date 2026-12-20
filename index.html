@@ -761,6 +761,7 @@
                 <button type="button" class="chip" id="st-f-avail" onclick="stSetFilter('avail')">المجرود والمتوفر</button>
                 <button type="button" class="chip" id="st-f-counted" onclick="stSetFilter('counted')">كل المجرود (بما فيه المنتهي)</button>
                 <button type="button" class="chip" id="st-f-uncounted" onclick="stSetFilter('uncounted')">لم يُجرد بعد</button>
+                <button type="button" class="chip" id="st-f-review" onclick="stSetFilter('review')">⚠️ تحتاج مراجعة</button>
             </div>
             <div id="st-list"></div>
         </div>
@@ -2865,7 +2866,7 @@
             const errorBox = document.getElementById('validation-error-box');
             errorBox.style.display = 'block';
             const sameOrder = getNormalizedDimensionsCm(duplicate).every((d, i) => Math.abs(d.cm - toCm(parseFloat(validated.dimensionsList[i].value) || 0, validated.dimensionsList[i].unit)) < 0.0001);
-            errorBox.innerHTML = `⚠️ هذه الخامة مسجلة من قبل في النواقص بنفس الشكل (${validated.shape}) ونوع الخامة (${validated.material}) ونفس الأبعاد بالـ سم (${cmSummary}).<br><span style="font-weight:400; font-size:0.82rem;">المسجل مسبقاً: ${duplicate.dimensions}${sameOrder ? '' : ' — <b>نفس الصنف بترتيب أبعاد مختلف</b>'} — لن يتم تسجيل البند مكرراً.</span>`;
+            errorBox.innerHTML = `⚠️ هذه الخامة مسجلة من قبل في النواقص بنفس الشكل (${validated.shape}) ونوع الخامة (${validated.material}) ونفس الأبعاد بالـ سم (${cmSummary}).<br><span style="font-weight:400; font-size:0.82rem;">المسجل مسبقاً: ${duplicate.dimensions}${sameOrder ? '' : ' — <b>نفس الصنف بترتيب أبعاد مختلف</b>'} — بتاريخ ${duplicate.date || '—'}${duplicate.createdBy ? ' بواسطة ' + displayName(duplicate.createdBy) : ''}، العدد ${duplicate.qty}. ملحوظة: المقارنة بعد توحيد الوحدات، فقد يكون مكتوباً بوحدة مختلفة (مثلاً 125 سم بدل 1.25 م) — لن يتم تسجيل البند مكرراً.</span>`;
             errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
@@ -4221,6 +4222,14 @@
     }
     function stIssueDelta(i, unit, w) { return unit === 'm' ? i.qty : (w.piece > 0 ? i.weight / w.piece : i.qty); }
     const rnd4 = n => Math.round(n * 10000) / 10000;
+    // المفتاح يُعاد حسابه من أبعاد السجل نفسه (لا نعتمد على المفتاح المخزّن) حتى لا يحدث عدم تطابق
+    function stCountKey(c) {
+        return (c.dimsList && c.dimsList.length && c.dimsList.every(d => d.value > 0)) ? stKeyOf({ shape: c.shape, material: c.material, dimensionsList: c.dimsList }) : c.key;
+    }
+    function stIssueKey(i) {
+        const p = getNormalizedDimensionsCm({ dimensions: i.dims });
+        return (p.length && p.every(d => d.cm > 0)) ? stKeyOf({ shape: i.shape, material: i.material, dimensions: i.dims }) : i.key;
+    }
     function stockItems() {
         const m = {};
         const money = canReadAccounts();
@@ -4230,10 +4239,16 @@
             s.purchases.push(it);
         });
         Object.values(stCounts).forEach(c => {
-            const s = grp(c.key, { shape: c.shape, material: c.material, dimensionsList: c.dimsList, dimensions: c.dims }, shapeUnit(c.shape), c.dims);
+            const smp = { shape: c.shape, material: c.material, dimensionsList: c.dimsList, dimensions: c.dims };
+            const s = grp(stCountKey(c), smp, shapeUnit(c.shape), c.dims);
             s.cnts.push(c);
         });
-        Object.values(issues).forEach(i => { if (m[i.key]) m[i.key].issues.push(i); });
+        // كل صرف يُربط بصنفه دائماً (حتى لو لم يُجرد أو تغيّر مفتاحه القديم) فلا يضيع من حركة الصنف
+        Object.values(issues).forEach(i => {
+            const k = stIssueKey(i);
+            const s = grp(k, { shape: i.shape, material: i.material, dimensions: i.dims }, shapeUnit(i.shape), i.dims);
+            s.issues.push(i);
+        });
         return Object.values(m).map(s => {
             const w = s.w = stUnitWeights(s.sample), perUnit = s.unit === 'm' ? w.perM : w.piece;
             const ev = [];
@@ -4259,6 +4274,7 @@
                 }
                 e.bal = bal;
             });
+            s.orphan = !s.purchases.length && !s.cnts.length;
             s.events = ev; s.counted = last !== null; s.last = last; s.sinceRecv = sinceRecv; s.sinceIssued = sinceIssued;
             s.remQty = bal; s.remKg = bal === null ? null : bal * perUnit;
             s.pricePerKg = s.pricedKg > 0 ? s.pricedMoney / s.pricedKg : 0;
@@ -4367,9 +4383,9 @@
         sfPrepare('sg');
         const f = sfRead('sg'), curKey = (sfEl('st-item-key') || {}).value || '';
         const rows = stockItems().filter(s => sfMatch(s, f)).sort((x, y) => (y.counted - x.counted) || x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar')).slice(0, 200);
-        sel.innerHTML = `<option value="">${rows.length ? '— اختر الصنف (' + rows.length + ' نتيجة) —' : 'لا توجد أصناف مطابقة'}</option>` + rows.map(s => `<option value="${escapeHtml(s.key)}">${escapeHtml(s.shape + ' ' + s.material + ' — ' + s.dims + ' — ' + (s.counted ? 'متبقي ' + stFmt(s.remQty) + ' ' + unitLabel(s.unit) : 'لم يُجرد'))}</option>`).join('');
+        sel.innerHTML = `<option value="">${rows.length ? '— اختر الصنف (' + rows.length + ' نتيجة) —' : 'لا توجد أصناف مطابقة'}</option>` + rows.map(s => `<option value="${escapeHtml(s.key)}"${s.counted ? '' : ' disabled'}>${escapeHtml(s.shape + ' ' + s.material + ' — ' + s.dims + ' — ' + (s.counted ? 'متبقي ' + stFmt(s.remQty) + ' ' + unitLabel(s.unit) : 'لم يُجرد — غير متاح للصرف'))}</option>`).join('');
         if (curKey && rows.some(s => s.key === curKey)) sel.value = curKey;
-        else if (auto && rows.length === 1 && rows[0].key !== curKey && canIssue()) { sel.value = rows[0].key; stPickKey(rows[0].key, true); }
+        else if (auto && rows.length === 1 && rows[0].counted && rows[0].key !== curKey && canIssue()) { sel.value = rows[0].key; stPickKey(rows[0].key, true); }
     }
     function stFmt(n) { return String(Math.round((Number(n) || 0) * 100) / 100); }
     let stFilter = 'avail';
@@ -4387,7 +4403,7 @@
         if (pi) pi.checked = stockPerm.info === true; if (pl) pl.checked = stockPerm.laser === true;
         if (canCount()) ctPrepare();
         const dEl = document.getElementById('st-date'); if (dEl && !dEl.value) dEl.value = new Date().toISOString().split('T')[0];
-        ['avail', 'counted', 'uncounted'].forEach(f => { const b = document.getElementById('st-f-' + f); if (b) b.classList.toggle('active', stFilter === f); });
+        ['avail', 'counted', 'uncounted', 'review'].forEach(f => { const b = document.getElementById('st-f-' + f); if (b) b.classList.toggle('active', stFilter === f); });
         const money = canReadAccounts();
         const items = stockItems();
         sfPrepare('sf');
@@ -4396,6 +4412,7 @@
         sgRender(false);
         if (stFilter === 'avail') rows = rows.filter(s => s.counted && (s.remQty > 0.0005 || s.remKg > 0.005));
         else if (stFilter === 'counted') rows = rows.filter(s => s.counted);
+        else if (stFilter === 'review') rows = rows.filter(s => s.orphan || (!s.counted && s.issues.length));
         else rows = rows.filter(s => !s.counted);
         rows.sort((x, y) => x.material.localeCompare(y.material, 'ar') || x.shape.localeCompare(y.shape, 'ar') || String(x.dims).localeCompare(String(y.dims), 'ar'));
         const list = document.getElementById('st-list');
@@ -4406,11 +4423,13 @@
             const head = `<div class="rec-top"><div class="rec-title"><span class="rec-shape">${escapeHtml(s.shape)}</span><span class="rec-mat">${escapeHtml(s.material)}</span></div></div>
                 <div class="spec"><div class="cell"><span class="lbl" style="margin-inline-end:8px;">المقاس</span><span class="val">${escapeHtml(s.dims)}</span></div></div>`;
             const btns = `<div class="rec-actions"><button type="button" class="btn btn-ghost" onclick="openMoves(${keyJs(s)})">📜 حركة الصنف</button>`
-                + (canIssue() ? `<button type="button" class="btn btn-primary" onclick="goIssue(${keyJs(s)})">📤 صرف</button>` : '')
+                + (canIssue() && s.counted ? `<button type="button" class="btn btn-primary" onclick="goIssue(${keyJs(s)})">📤 صرف</button>` : '')
                 + (canCount() ? `<button type="button" class="btn btn-secondary" onclick="ctPickKey(${keyJs(s)})">${s.counted ? '⚖️ تسوية' : '📋 جرد'}</button>` : '') + `</div>`;
             if (!s.counted) {
                 return `<article class="rec" style="--fam:${color}">${head}
-                    <div class="rec-meta"><span style="color:#b36a00;"><b>لم يُجرد بعد</b> — لا يُحسب له متبقٍ</span><span>مستلم في البرنامج <b>${stFmt(s.boughtQty)} ${uL}</b></span></div>${btns}</article>`;
+                    <div class="rec-meta"><span style="color:#b36a00;"><b>لم يُجرد بعد</b> — لا يُحسب له متبقٍ</span><span>مستلم في البرنامج <b>${stFmt(s.boughtQty)} ${uL}</b></span></div>
+                    ${s.orphan ? `<div class="rec-meta"><span class="badge-rej">⚠️ هذا الصنف ظهر من تسجيل صرف فقط (ليس له مشتريات ولا جرد) — راجع المقاس والخامة</span></div>` : ''}
+                    ${s.issues.length ? `<div class="rec-meta"><span class="badge-rej">⚠️ يوجد ${s.issues.length} تسجيل صرف على هذا الصنف قبل جرده — لا يُحسب في المتبقي إلا ما كان بتاريخ الجرد أو بعده</span></div>` : ''}${btns}</article>`;
             }
             const neg = s.remQty < -0.0005;
             const remTxt = `${stFmt(s.remQty)} ${uL} (${stFmt(s.remKg)} كجم)`;
@@ -4424,13 +4443,14 @@
         }).join('') : '<div class="empty">لا توجد أصناف في هذا العرض. المتبقي يظهر فقط للأصناف التي تم جردها.</div>';
         const lt = stSearchTokens('st-log-search');
         const byKeyPrice = {}; if (money) items.forEach(s => { byKeyPrice[s.key] = s.pricePerKg; });
+        const ikey = i => stIssueKey(i);
         const logs = Object.values(issues).filter(i => lt.every(t => normalizeAr([i.recipient, i.machine || '', i.material, i.shape, i.dims, i.date, i.note || ''].join(' ')).includes(t)))
             .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
         const lg = document.getElementById('st-log');
         if (lg) lg.innerHTML = logs.length ? logs.map(i => {
             const qtyT = i.mode === 'part' ? `${stFmt(i.qty)} قطعة (جزء من القطعة)` : `${stFmt(i.qty)} ${unitLabel(i.unit)}`;
             const part = i.part && i.part.length ? `<div class="rec-meta"><span>الأبعاد المستخدمة <b>${escapeHtml(i.part.map(d => d.name + ': ' + d.value + ' ' + d.unit).join(' × '))}</b></span></div>` : '';
-            const cost = money && byKeyPrice[i.key] > 0 ? `<span>التكلفة التقريبية <b>${fmtMoney(i.weight * byKeyPrice[i.key])} جنيه</b></span>` : '';
+            const cost = money && byKeyPrice[ikey(i)] > 0 ? `<span>التكلفة التقريبية <b>${fmtMoney(i.weight * byKeyPrice[ikey(i)])} جنيه</b></span>` : '';
             return `<article class="rec" style="--fam:#455a64">
                 <div class="rec-top"><div class="rec-title"><span class="rec-shape">${escapeHtml(i.shape)}</span><span class="rec-mat">${escapeHtml(i.material)}</span></div><span class="rec-qty">${escapeHtml(qtyT)}</span></div>
                 <div class="spec"><div class="cell"><span class="lbl" style="margin-inline-end:8px;">المقاس</span><span class="val">${escapeHtml(i.dims)}</span></div></div>
@@ -4488,6 +4508,7 @@
     function stPickKey(key, fromSel) {
         if (!canIssue()) return;
         const s = stockItems().find(x => x.key === key); if (!s) return;
+        if (!s.counted) { alert('هذا الصنف لم يُجرد بعد — لا يمكن الصرف منه. سجّل العدد في اليد أولاً من تبويب «الجرد والمتبقي».'); return; }
         document.getElementById('st-item-key').value = key;
         const selEl = document.getElementById('st-item-sel');
         if (selEl && selEl.value !== key && !fromSel) { sfSet('sg', s); sgRender(false); }
@@ -4496,7 +4517,7 @@
         document.getElementById('st-mode-wrap').style.display = isPc ? '' : 'none';
         document.getElementById('st-mode').value = 'full';
         document.getElementById('st-unit').innerText = unitLabel(s.unit);
-        document.getElementById('st-sub').innerText = s.counted ? `المتبقي الآن: ${stFmt(s.remQty)} ${unitLabel(s.unit)} (${stFmt(s.remKg)} كجم)` : 'هذا الصنف لم يُجرد بعد — سيُسجَّل الصرف دون حساب المتبقي.';
+        document.getElementById('st-sub').innerText = `المتبقي الآن: ${stFmt(s.remQty)} ${unitLabel(s.unit)} (${stFmt(s.remKg)} كجم)`;
         stBuildPartDims(s);
         stModeChanged();
         const f = document.getElementById('stock-form'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -4557,6 +4578,7 @@
         const err = document.getElementById('st-err');
         const s = stCurItem();
         if (!s) { err.innerText = 'اختر الصنف أولاً.'; return; }
+        if (!s.counted) { err.innerText = 'هذا الصنف لم يُجرد بعد — لا يمكن الصرف منه. سجّل العدد في اليد أولاً من تبويب «الجرد والمتبقي».'; return; }
         const date = document.getElementById('st-date').value, rec = document.getElementById('st-recipient').value.trim();
         if (!date) { err.innerText = 'تاريخ الصرف مطلوب.'; return; }
         if (!rec) { err.innerText = 'اسم المستلم مطلوب.'; document.getElementById('st-recipient').focus(); return; }
@@ -4564,7 +4586,7 @@
         if (!(w.q > 0)) { err.innerText = 'أدخل كمية أكبر من صفر.'; document.getElementById('st-qty').focus(); return; }
         if (w.mode === 'part' && (w.part.some(d => !(d.value > 0)) || !(w.kg > 0))) { err.innerText = 'أدخل كل أبعاد الجزء المستخدم (أكبر من صفر).'; return; }
         if (!(w.kg > 0)) { err.innerText = 'تعذّر حساب الوزن لهذا الصنف — راجع الأبعاد.'; return; }
-        if (s.counted && s.remKg - w.kg < -0.005 && !confirm(`الكمية أكبر من المتبقي (${stFmt(s.remKg)} كجم). هل تريد المتابعة وتسجيل عجز؟`)) return;
+        if (s.remKg - w.kg < -0.005 && !confirm(`الكمية أكبر من المتبقي (${stFmt(s.remKg)} كجم). هل تريد المتابعة وتسجيل عجز؟`)) return;
         err.innerText = '';
         const id = newId();
         const rec2 = sanitizeIssue({
@@ -4663,8 +4685,34 @@
             t = `هذا الصنف مجرود — الرصيد الدفتري الآن ${stFmt(r.item.remQty)} ${uL}`;
             if (op === 'adjust' && q !== '') { const d = Number(q) - r.item.remQty; t += ` — فرق التسوية ${d > 0 ? '+' : ''}${stFmt(d)}`; }
             if (op === 'count') t += ' — استخدم «تسوية» (للأدمن) لتعديل العدد.';
-        } else t = 'صنف غير مجرود بعد — العدد الذي تدخله يصبح رصيده الافتتاحي (أول اليوم).';
+        } else if (r.item) t = 'صنف غير مجرود بعد — العدد الذي تدخله يصبح رصيده الافتتاحي (أول اليوم).';
+        else {
+            t = '⚠️ لا يوجد صنف بهذا المقاس في المشتريات أو الجرد — سيُنشأ كصنف جديد.';
+            const sim = ctSimilar(r);
+            if (sim.units.length) t += '\nهل أخطأت في الوحدة؟ نفس الأرقام بوحدة مختلفة موجودة في: ' + sim.units.slice(0, 3).map(s => s.dims).join(' | ');
+            else if (sim.same.length) t += '\nأصناف من نفس الشكل والخامة: ' + sim.same.slice(0, 4).map(s => s.dims).join(' | ');
+        }
+        if (r.ok) t = 'المقاس بالمليمتر: ' + r.list.map(d => stFmt(toCm(d.value, d.unit) * 10)).join(' × ') + '\n' + t;
+        box.style.whiteSpace = 'pre-line';
         box.innerText = t;
+    }
+    function ctSimilar(r) {
+        const same = stockItems().filter(s => s.shape === r.shape && s.material === r.material);
+        const F = [10, 100, 1000, 0.1, 0.01, 0.001];
+        const units = same.filter(s => {
+            const o = getNormalizedDimensionsCm(s.sample);
+            if (o.length !== r.list.length) return false;
+            let diff = false;
+            for (const d of r.list) {
+                const e = o.find(x => x.name === d.name); if (!e) return false;
+                const v = toCm(d.value, d.unit);
+                if (Math.abs(v - e.cm) <= 1e-6 * Math.max(1, e.cm)) continue;
+                if (!F.some(f => Math.abs(v * f - e.cm) <= 1e-6 * Math.max(1, e.cm))) return false;
+                diff = true;
+            }
+            return diff;
+        });
+        return { same, units };
     }
     function ctReset() {
         ['ct-item-input', 'ct-qty', 'ct-note'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
@@ -4685,6 +4733,11 @@
         const qs = document.getElementById('ct-qty').value;
         const qty = Number(qs);
         if (qs === '' || !isFinite(qty) || qty < 0) { err.innerText = 'أدخل العدد في اليد (صفر أو أكبر).'; return; }
+        if (!r.item) {
+            const sim = ctSimilar(r);
+            const hint = sim.units.length ? '\nانتبه: توجد أصناف بنفس الأرقام بوحدة مختلفة: ' + sim.units.slice(0, 3).map(s => s.dims).join(' | ') : '';
+            if (!confirm('هذا المقاس غير موجود في المشتريات أو الجرد، وسيُنشأ كصنف جديد.' + hint + '\nهل المقاس والوحدات صحيحة؟')) return;
+        }
         const counted = !!(r.item && r.item.counted);
         if (op === 'count' && counted) { err.innerText = 'هذا الصنف مجرود بالفعل. تعديل العدد يتم بـ «تسوية» من الأدمن.'; return; }
         err.innerText = '';
